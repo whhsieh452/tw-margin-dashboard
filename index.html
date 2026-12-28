@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股融資維持率・三大法人與量化轉折儀表板</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    input[type="range"] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b1120] text-slate-200 antialiased">
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">台股融資餘額・維持率與法人轉折儀表板</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              資料基準日 2026/12/24
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">TWSE 加權指數 × 融資維持率 × 三大法人進出量 × 量化轉折與過熱偵測</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-start sm:items-end gap-1.5">
+        <div class="inline-flex items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
+          <i data-lucide="clock" class="w-3 h-3 text-sky-400"></i>
+          <span>最後更新：<strong id="last-updated-time" class="text-slate-200 font-medium">2026/12/24 21:30</strong></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-800" role="group" aria-label="追繳門檻">
+          <button type="button" data-thresh="130" class="thresh-btn px-2 py-1 text-xs font-medium rounded-md bg-rose-500/80 text-white shadow-sm transition">130% 法定</button>
+          <button type="button" data-thresh="120" class="thresh-btn px-2 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-white transition">120% 調降</button>
+        </div>
+
+        <div class="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-800" role="group" aria-label="時間區間">
+          <button type="button" data-range="10" class="range-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-white transition">近10日</button>
+          <button type="button" data-range="20" class="range-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-white transition">近20日</button>
+          <button type="button" data-range="30" class="range-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-white transition">近30日</button>
+          <button type="button" data-range="60" class="range-btn px-2.5 py-1 text-xs font-medium rounded-md bg-sky-500 text-white shadow-sm transition">近60日</button>
+        </div>
+
+        <button id="open-quick-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition">
+          <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+          <span>快速更新</span>
+        </button>
+
+        <button id="open-import-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>匯入數據</span>
+        </button>
+
+        <button id="export-csv-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>匯出 CSV</span>
+        </button>
+
+        <button id="export-md-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 transition">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span>匯出戰報 MD</span>
+        </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Risk Status Banner -->
+    <section id="risk-banner" class="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-900 to-slate-900 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-semibold text-amber-300" id="banner-title">量化轉折訊號觸發（量縮觀察）· 強彈 768 點站回 38K</h2>
+            <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">12/24 加權指數 38,040.02 (+2.06%)</span>
+          </div>
+          <p class="text-xs text-slate-300/90 mt-0.5" id="banner-desc">12/23 官方融資校正為 <strong class="text-slate-200">4,202.30 億</strong>（-41.03 億，維持率 151.47%）；12/24 推估維持率回升至 <strong class="text-emerald-400">~154.60%</strong>（扣除 ETF ~145.11%），且三大法人轉買超 <strong class="text-rose-400">+246.59 億</strong>（觸發 ≤156% 轉折條件）。惟成交量僅 5,732 億（今年第 4 低），櫃買僅漲 +0.10%。
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="#quant-section" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/30 transition">
+          <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+          <span>量化轉折訊號</span>
+        </a>
+        <a href="#simulator-section" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/30 transition">
+          <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+          <span>壓力測試</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Primary KPI Cards (4-column) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Maintenance Ratio -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">上市融資維持率 (含ETF)</span>
+          <span id="kpi-ratio-badge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">警戒區</span>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between">
+          <span id="kpi-ratio" class="text-2xl sm:text-3xl font-bold text-white tabular-nums">150.40%</span>
+          <span id="kpi-ratio-diff" class="text-xs font-semibold text-emerald-400 tabular-nums">-10.88%</span>
+        </div>
+        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+          <span>不含ETF：<strong id="kpi-exetf-ratio" class="text-rose-400">136.83%</strong> (<span id="kpi-exetf-ratio-diff" class="text-emerald-400">-9.99%</span>)</span>
+          <span><span id="kpi-thresh-label">距130%</span>：<strong id="kpi-dist-130" class="text-slate-200">+20.40%</strong><span class="hidden" id="kpi-ratio-min"></span></span>
+        </div>
+      </div>
+
+      <!-- KPI 2: Margin Balance -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">上市融資餘額</span>
+          <span class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400"><i data-lucide="wallet" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between">
+          <span id="kpi-bal" class="text-2xl sm:text-3xl font-bold text-white tabular-nums">4,238.24<span class="text-sm font-normal text-slate-400 ml-1">億</span></span>
+          <span id="kpi-bal-diff" class="text-xs font-semibold text-emerald-400 tabular-nums">-95.79億</span>
+        </div>
+        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+          <span>不含ETF：<strong id="kpi-exetf-bal" class="text-slate-200">3,931億</strong> (<span id="kpi-exetf-bal-diff" class="text-emerald-400">-92.2億</span>)</span>
+          <span>區間：<strong id="kpi-bal-range-diff" class="text-emerald-400">-1,600.54億</strong><span class="hidden" id="kpi-bal-max"></span></span>
+        </div>
+      </div>
+
+      <!-- KPI 3: TAIEX & Cross-Market -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">加權指數與跨市場維持率</span>
+          <span class="p-1.5 rounded-lg bg-rose-500/10 text-rose-400"><i data-lucide="trending-down" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="mt-2.5 flex items-baseline justify-between">
+          <span id="kpi-taiex" class="text-2xl font-bold text-white tabular-nums">36,814.39</span>
+          <span id="kpi-taiex-chg" class="text-xs font-semibold text-emerald-400 tabular-nums">-5.31%</span>
+        </div>
+        <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+          <span>融券：<strong id="kpi-short" class="text-slate-200">203,135張</strong> (<span id="kpi-short-diff" class="text-rose-400">+4,597</span>)</span>
+          <span>扣除ETF：<strong class="text-rose-400">136.83%</strong></span>
+        </div>
+      </div>
+
+      <!-- KPI 4: Three Institutional Investors -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">三大法人合計買賣超</span>
+          <span class="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400"><i data-lucide="landmark" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="mt-2.5 flex items-baseline justify-between">
+          <span id="kpi-inst-total" class="text-2xl font-bold text-emerald-400 tabular-nums">-707.54<span class="text-xs font-normal text-slate-400 ml-1">億</span></span>
+          <span id="kpi-inst-5d" class="text-[11px] font-medium text-slate-400 tabular-nums">近5日 -1,619億</span>
+        </div>
+        <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+          <span>外 <strong id="kpi-foreign" class="text-emerald-400">-501.9</strong></span>
+          <span>投 <strong id="kpi-trust" class="text-emerald-400">-97.2</strong></span>
+          <span>自 <strong id="kpi-dealer" class="text-emerald-400">-108.5</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sentiment & Cross-Market Confirmation Strip -->
+    <section id="sentiment-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-400">散戶小台 / 微台多空比</div>
+          <div id="sent-retail" class="text-sm sm:text-base font-bold text-rose-400 tabular-nums mt-0.5">+20.09% / +13.09%</div>
+        </div>
+        <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700 shrink-0">反向情緒</span>
+      </div>
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-400">選擇權 P/C Ratio (OI / 成交)</div>
+          <div id="sent-pc" class="text-sm sm:text-base font-bold text-amber-300 tabular-nums mt-0.5">56.87% / 100.21%</div>
+        </div>
+        <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700 shrink-0">期交所</span>
+      </div>
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-400">上市成交值 / 月均量</div>
+          <div id="sent-vol" class="text-sm sm:text-base font-bold text-sky-300 tabular-nums mt-0.5">7,567 / 8,124 億</div>
+        </div>
+        <span id="sent-vol-badge" class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">0.93x</span>
+      </div>
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-400">新台幣匯率 (USD/TWD)</div>
+          <div id="sent-fx" class="text-sm sm:text-base font-bold text-slate-200 tabular-nums mt-0.5">33.12 元</div>
+        </div>
+        <span id="sent-fx-badge" class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">偏貶</span>
+      </div>
+    </section>
+
+    <!-- Advanced Chip Intelligence & Weekly Comparison Section -->
+    <section id="adv-chip-section" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Weekly Comparison Card (本週 vs. 上週) -->
+      <div class="lg:col-span-5 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="p-1.5 rounded-lg bg-purple-500/15 text-purple-300"><i data-lucide="calendar-range" class="w-4 h-4"></i></div>
+            <div>
+              <h3 class="text-sm font-semibold text-white">本週 vs. 上週 籌碼變化對比</h3>
+              <p class="text-[11px] text-slate-400">以最近 5 個交易日對比前 5 個交易日</p>
+            </div>
+          </div>
+          <span id="weekly-tag" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">動態計算</span>
+        </div>
+        <div id="weekly-compare-grid" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Advanced Indicators (八大官股 / 盤面廣度 / 自營拆解 / 20MA乖離 / 集保大戶) -->
+      <div class="lg:col-span-7 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="p-1.5 rounded-lg bg-cyan-500/15 text-cyan-300"><i data-lucide="layers" class="w-4 h-4"></i></div>
+            <div>
+              <h3 class="text-sm font-semibold text-white">進階結構與國家隊指標</h3>
+              <p class="text-[11px] text-slate-400">八大官股・盤面廣度・自營商拆解・20MA乖離・集保千張大戶</p>
+            </div>
+          </div>
+          <span id="bias-alert-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">--</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">八大官股買賣超</div>
+            <div id="adv-gov" class="text-sm font-bold text-emerald-400 tabular-nums mt-0.5">-24.0 億</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">前日 +24.16 億</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">盤面廣度(漲/跌)</div>
+            <div id="adv-breadth" class="text-sm font-bold text-slate-200 tabular-nums mt-0.5">1,333 / 997</div>
+            <div id="adv-limit" class="text-[10px] text-slate-500 mt-0.5">漲停51 · 跌停8</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">自營商(自行/避險)</div>
+            <div id="adv-dealer" class="text-sm font-bold text-rose-400 tabular-nums mt-0.5">+29.4 / -11.6</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">單位：億元</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">月線(20MA)乖離</div>
+            <div id="adv-bias" class="text-sm font-bold text-amber-300 tabular-nums mt-0.5">--</div>
+            <div id="adv-otc-rel" class="text-[10px] text-slate-500 mt-0.5">OTC強弱：--</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5 col-span-2 sm:col-span-1">
+            <div class="text-[10px] text-slate-400">集保千張大戶(週)</div>
+            <div class="text-sm font-bold text-sky-300 tabular-nums mt-0.5">635 檔增持</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">12/11週 · 40檔&gt;1%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Charts Grid: Chart 1 (TAIEX + Ratio + Balance + Turning Points) & Chart 2 (Institutional Flows) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Chart 1 -->
+      <div class="lg:col-span-8 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-white">加權指數、融資維持率與轉折／過熱訊號走勢</h3>
+            <p class="text-xs text-slate-400">圖上標記 <span class="text-emerald-400 font-medium">▲ 可進場轉折點</span> 與 <span class="text-rose-400 font-medium">▼ 高檔過熱警戒點</span>，並附 160% / 140% / 130% 參考線</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700 hover:bg-slate-800">
+              <input id="toggle-exetf" type="checkbox" checked class="rounded border-slate-600 bg-slate-700 text-amber-500 focus:ring-0" />
+              <span>不含ETF維持率</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700 hover:bg-slate-800">
+              <input id="toggle-taiex" type="checkbox" checked class="rounded border-slate-600 bg-slate-700 text-sky-500 focus:ring-0" />
+              <span>加權指數</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700 hover:bg-slate-800">
+              <input id="toggle-bal" type="checkbox" checked class="rounded border-slate-600 bg-slate-700 text-purple-500 focus:ring-0" />
+              <span>融資餘額</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700 hover:bg-slate-800">
+              <input id="toggle-otc" type="checkbox" checked class="rounded border-slate-600 bg-slate-700 text-cyan-400 focus:ring-0" />
+              <span>上櫃維持率</span>
+            </label>
+          </div>
+        </div>
+        <div id="selected-day-bar" class="hidden mb-3 px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="selected-day-text" class="text-slate-200"></div>
+          <button id="clear-selected-day-btn" type="button" class="text-sky-400 hover:text-sky-300 font-medium">清除鎖定</button>
+        </div>
+        <div class="relative h-72 sm:h-80 w-full">
+          <canvas id="mainChart"></canvas>
+        </div>
+        <div id="drawdown-compare-bar" class="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+        <div id="event-timeline-bar" class="mt-2.5 pt-2.5 border-t border-slate-800/60 flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+      </div>
+
+      <!-- Chart 2: Three Institutional Investors Flow -->
+      <div class="lg:col-span-4 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-white" id="instchart-title">三大法人每日進出量 (億元)</h3>
+            <p class="text-xs text-slate-400" id="instchart-desc">外資・投信・自營商買賣超結構與合計</p>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+            <button type="button" data-instmode="daily" class="instchart-btn px-2 py-1 text-[11px] font-medium rounded-md bg-sky-500 text-white">每日進出</button>
+            <button type="button" data-instmode="cum" class="instchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">累計動向</button>
+            <button type="button" data-instmode="futures" class="instchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">台指期OI</button>
+          </div>
+        </div>
+        <div id="futures-oi-note" class="mb-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-[11px] text-slate-300 space-y-1">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <span>12/24 外資期貨淨空：<strong class="text-sky-300">-99,484 口</strong> / 投信 +98,617 口</span>
+            <span>期現價差：<strong class="text-rose-400">+266 點</strong></span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
+            <span>小台散戶回升至 +20.96% · P/C 量比 125.24% · 台幣升至 33.043</span>
+            <span>12/16 借券賣出 <strong class="text-amber-300">50.62 億</strong></span>
+          </div>
+        </div>
+        <div class="relative h-64 sm:h-72 w-full flex-1">
+          <canvas id="instChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quantified Turning Point & Overheat Section + Daily Margin Diff Chart -->
+    <section id="quant-section" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Quantified Turning Point & Overheating Engine -->
+      <div class="lg:col-span-8 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="p-1.5 rounded-lg bg-sky-500/15 text-sky-400"><i data-lucide="crosshair" class="w-4 h-4"></i></div>
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-white">量化可進場轉折點與過熱點模型</h3>
+              <p class="text-xs text-slate-400">結合「融資維持率分位」、「單日融資清洗量」與「三大法人籌碼動向」量化市場溫度 (0–100)</p>
+            </div>
+          </div>
+          <span id="quant-regime-pill" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            低檔清洗觀察區
+          </span>
+        </div>
+
+        <!-- Heat Gauge Bar -->
+        <div class="bg-slate-950/60 rounded-xl p-4 border border-slate-800/80 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400">目前市場籌碼溫度分數 (2026/12/15)</span>
+            <span id="quant-score-label" class="text-base font-bold text-sky-400 tabular-nums">22 / 100</span>
+          </div>
+          <div class="relative h-3 w-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 overflow-hidden">
+            <div id="quant-score-marker" class="absolute top-0 bottom-0 w-1.5 bg-white shadow-[0_0_8px_#fff] rounded-full transition-all duration-300" style="left: 22%;"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span class="text-emerald-400">0–25 超跌轉折區 (清洗低檔)</span>
+            <span class="text-amber-300">26–74 中性震盪區</span>
+            <span class="text-rose-400">75–100 過熱警戒區 (高檔減碼)</span>
+          </div>
+        </div>
+
+        <!-- Custom Heat Score Weight Sliders -->
+        <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-200">自訂籌碼溫度權重（自動正規化為 100%）</span>
+            <button id="reset-weights-btn" type="button" class="text-[11px] text-sky-400 hover:text-sky-300">重設預設 (55/25/20)</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1"><span>維持率權重</span><strong id="w-ratio-label" class="text-sky-300 tabular-nums">55%</strong></div>
+              <input id="w-ratio-slider" type="range" min="10" max="80" step="5" value="55" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1"><span>融資水位權重</span><strong id="w-bal-label" class="text-purple-300 tabular-nums">25%</strong></div>
+              <input id="w-bal-slider" type="range" min="5" max="60" step="5" value="25" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1"><span>法人動向權重</span><strong id="w-inst-label" class="text-amber-300 tabular-nums">20%</strong></div>
+              <input id="w-inst-slider" type="range" min="5" max="60" step="5" value="20" class="w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Quant Conditions + Recent Signals -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3.5 space-y-2">
+            <div class="text-xs font-semibold text-slate-200 mb-1">轉折／過熱即時檢核指標</div>
+            <div id="quant-checklist" class="space-y-1.5 text-xs"></div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3.5 space-y-2">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold text-slate-200">近 60 日量化觸發事件紀錄</span>
+              <span class="text-[10px] text-sky-400">點擊日期連動圖表</span>
+            </div>
+            <div id="quant-events-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Quadrant Detection & Signal Backtest Win-Rate -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200">維持率 × 券資比 多空象限偵測</span>
+              <span id="quadrant-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">--</span>
+            </div>
+            <div id="quadrant-desc" class="text-[11px] text-slate-400 leading-relaxed"></div>
+            <div id="quadrant-grid" class="grid grid-cols-2 gap-1.5 text-[10px] pt-1"></div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200">近 60 日訊號歷史勝率回測</span>
+              <span class="text-[10px] text-slate-400">T+5 / T+10 / T+20 報酬</span>
+            </div>
+            <div id="backtest-table" class="text-[11px] overflow-x-auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Margin Diff / Short Balance Subchart -->
+      <div class="lg:col-span-4 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-white" id="subchart-title">每日融資增減 (億元)</h3>
+            <p class="text-xs text-slate-400" id="subchart-desc">紅柱為融資增加，綠柱為融資減肥</p>
+          </div>
+          <div class="inline-flex flex-wrap rounded-lg bg-slate-800 p-0.5 border border-slate-700 gap-0.5">
+            <button type="button" data-sub="marginDiff" class="subchart-btn px-2 py-1 text-[11px] font-medium rounded-md bg-sky-500 text-white">融資增減</button>
+            <button type="button" data-sub="shortBal" class="subchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">融券餘額</button>
+            <button type="button" data-sub="mtxRetail" class="subchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">小台散戶</button>
+            <button type="button" data-sub="pcRatio" class="subchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">P/C比</button>
+            <button type="button" data-sub="otcMaintRatio" class="subchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">上櫃維持</button>
+          </div>
+        </div>
+        <div id="subchart-coverage" class="hidden mb-2 px-2.5 py-1 rounded-lg bg-slate-950/60 border border-slate-800 text-[10px] text-slate-400"></div>
+        <div class="relative h-64 sm:h-72 w-full flex-1">
+          <canvas id="subChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Stress Test & Personal Margin Calculator -->
+    <section id="simulator-section" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Market Stress Test -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="p-1.5 rounded-lg bg-amber-500/15 text-amber-400"><i data-lucide="gauge" class="w-4 h-4"></i></div>
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-white">大盤跌幅壓力測試模擬器</h3>
+              <p class="text-xs text-slate-400">以最新融資維持率為基準，模擬指數續跌或反彈對追繳風險的影響</p>
+            </div>
+          </div>
+          <button id="reset-stress-btn" type="button" class="text-xs text-sky-400 hover:text-sky-300 underline-offset-2 hover:underline">重設</button>
+        </div>
+
+        <div class="bg-slate-950/60 rounded-xl p-4 border border-slate-800/80 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400">假設大盤漲跌幅</span>
+            <span id="stress-pct-label" class="text-sm font-bold text-sky-400 tabular-nums">-5.0%</span>
+          </div>
+          <input id="stress-slider" type="range" min="-20" max="15" step="0.5" value="-5" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-500 tabular-nums">
+            <span>-20% (極端崩盤)</span>
+            <span>0% (現況)</span>
+            <span>+15% (反彈)</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">模擬加權指數</div>
+            <div id="stress-taiex" class="text-base sm:text-lg font-bold text-white mt-1 tabular-nums">34,973.67</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">模擬上市維持率</div>
+            <div id="stress-listed-ratio" class="text-base sm:text-lg font-bold text-amber-300 mt-1 tabular-nums">142.88%</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">模擬扣除ETF維持率</div>
+            <div id="stress-exetf-ratio" class="text-base sm:text-lg font-bold text-rose-400 mt-1 tabular-nums">129.99%</div>
+          </div>
+        </div>
+        <div id="stress-verdict" class="text-xs px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300">
+          注意：在此情境下，「上市扣除 ETF」維持率將跌破 130% 追繳線，市場恐觸發新一波融資追繳與斷頭賣壓。
+        </div>
+      </div>
+
+      <!-- Personal Margin Ratio Calculator -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="p-1.5 rounded-lg bg-sky-500/15 text-sky-400"><i data-lucide="calculator" class="w-4 h-4"></i></div>
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-white">個人融資維持率與整戶健檢</h3>
+              <p class="text-xs text-slate-400" id="calc-subtitle">即時計算單檔或整戶多檔融資維持率、追繳價格與優先補繳建議</p>
+            </div>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+            <button type="button" data-calcmode="single" class="calcmode-btn px-2.5 py-1 text-[11px] font-medium rounded-md bg-sky-500 text-white">單檔試算</button>
+            <button type="button" data-calcmode="portfolio" class="calcmode-btn px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">整戶多檔健檢</button>
+          </div>
+        </div>
+
+        <div id="calc-single-panel" class="space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label for="calc-buy" class="block text-[11px] text-slate-400 mb-1">買進股價 (元)</label>
+            <input id="calc-buy" type="number" min="1" step="0.5" value="100" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white tabular-nums focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="calc-curr" class="block text-[11px] text-slate-400 mb-1">目前市價 (元)</label>
+            <input id="calc-curr" type="number" min="0.1" step="0.5" value="85" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white tabular-nums focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="calc-lots" class="block text-[11px] text-slate-400 mb-1">融資張數</label>
+            <input id="calc-lots" type="number" min="1" step="1" value="5" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white tabular-nums focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="calc-leverage" class="block text-[11px] text-slate-400 mb-1">融資成數</label>
+            <select id="calc-leverage" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-sm text-white focus:outline-none focus:border-sky-500">
+              <option value="0.6" selected>6成 (上市)</option>
+              <option value="0.5">5成 (上櫃)</option>
+              <option value="0.4">4成 (處置/降成)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">預估維持率</div>
+            <div id="calc-ratio" class="text-base sm:text-lg font-bold text-amber-300 mt-1 tabular-nums">141.67%</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400" id="calc-call-label">130% 追繳價位</div>
+            <div id="calc-call-price" class="text-base sm:text-lg font-bold text-rose-400 mt-1 tabular-nums">78.00 元</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">融資借款金額</div>
+            <div id="calc-loan" class="text-base sm:text-lg font-bold text-slate-200 mt-1 tabular-nums">300,000</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">補繳至166%差額</div>
+            <div id="calc-topup" class="text-base sm:text-lg font-bold text-slate-200 mt-1 tabular-nums">0 元</div>
+          </div>
+        </div>
+        <div id="calc-status" class="text-xs px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300">
+          維持率低於 150% 警戒水位，距離 130% 追繳價位 (78.00 元) 尚有 -8.24% 緩衝空間。
+        </div>
+        </div>
+
+        <!-- Whole-Account Multi-Stock Portfolio Panel -->
+        <div id="calc-portfolio-panel" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-slate-400">部位自動記憶於瀏覽器；採「總市值 ÷ 總融資」計算</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="port-shock-down-btn" type="button" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px]">全戶 -5%</button>
+              <button id="port-shock-up-btn" type="button" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-[11px]">全戶 +5%</button>
+              <button id="port-export-json-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px]">備份 JSON</button>
+              <button id="port-import-json-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px]">還原 JSON</button>
+              <input id="port-import-file" type="file" accept=".json,application/json" class="hidden" />
+              <button id="add-pos-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 font-medium">+ 新增部位</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-950/80 text-slate-400 border-b border-slate-800">
+                  <th class="py-2 px-2">股票代號/名稱</th>
+                  <th class="py-2 px-2 text-right">買進價</th>
+                  <th class="py-2 px-2 text-right">現價</th>
+                  <th class="py-2 px-2 text-right">張數</th>
+                  <th class="py-2 px-2 text-right">成數</th>
+                  <th class="py-2 px-2 text-right">維持率(距追繳)</th>
+                  <th class="py-2 px-2 text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="portfolio-body" class="divide-y divide-slate-800/70 tabular-nums"></tbody>
+            </table>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-2.5">
+              <div class="text-[11px] text-slate-400">整戶合併維持率</div>
+              <div id="port-ratio" class="text-base font-bold text-amber-300 mt-0.5 tabular-nums">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-2.5">
+              <div class="text-[11px] text-slate-400">總融資借款</div>
+              <div id="port-loan" class="text-base font-bold text-slate-200 mt-0.5 tabular-nums">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-2.5">
+              <div class="text-[11px] text-slate-400">實際槓桿倍數</div>
+              <div id="port-leverage" class="text-base font-bold text-sky-300 mt-0.5 tabular-nums">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-2.5">
+              <div id="port-max-dd-label" class="text-[11px] text-slate-400">距130%最大跌幅</div>
+              <div id="port-max-dd" class="text-base font-bold text-emerald-400 mt-0.5 tabular-nums">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/50 border border-slate-800 p-2.5 col-span-2 sm:col-span-1">
+              <div class="text-[11px] text-slate-400">補繳至166%差額</div>
+              <div id="port-topup" class="text-base font-bold text-rose-400 mt-0.5 tabular-nums">--</div>
+            </div>
+          </div>
+          <div id="port-sim-box" class="text-xs px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-800 text-slate-300 space-y-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Historical Data Table -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-semibold text-white">每日融資、大盤指數與三大法人籌碼明細表</h3>
+          <p class="text-xs text-slate-400">資料來源：臺灣證券交易所 (TWSE)、統一綜合證券、玩股網（2026/09/29 – 2026/12/24）</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+            <input id="table-search" type="text" placeholder="搜尋日期 (如 11/20)..." class="pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          </div>
+          <select id="status-filter" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="all">全部狀態</option>
+            <option value="entry">可進場轉折點</option>
+            <option value="overheat">過熱警戒點</option>
+            <option value="danger">低維持率 (&lt; 155%)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-800">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-950/80 text-slate-400 border-b border-slate-800">
+              <th class="py-2.5 px-3 font-medium cursor-pointer hover:text-white sort-header" data-sort="date">日期 ↕</th>
+              <th class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-white sort-header" data-sort="taiex">加權指數 ↕</th>
+              <th class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-white sort-header" data-sort="maintRatio">維持率(含/不含ETF) ↕</th>
+              <th class="hidden md:table-cell py-2.5 px-3 font-medium text-right cursor-pointer hover:text-white sort-header" data-sort="marginBal">餘額(含/不含ETF億) ↕</th>
+              <th class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-white sort-header" data-sort="marginDiff">融資增減(億) ↕</th>
+              <th class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-white sort-header" data-sort="instTotal">三大法人(億) ↕</th>
+              <th class="hidden md:table-cell py-2.5 px-3 font-medium text-right">外資 / 投信(億)</th>
+              <th class="py-2.5 px-3 font-medium text-center">量化訊號</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-800/70 tabular-nums"></tbody>
+        </table>
+      </div>
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <span id="table-count">顯示 60 筆交易日資料</span>
+        <span>量化邏輯：過熱點 = 維持率 ≥190% 且高水位/法人調節；轉折點 = 維持率 ≤155% 伴隨大幅清洗或法人低接</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Import Modal -->
+  <!-- Quick Update Latest Day Modal -->
+  <div id="quick-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white">快速更新／校正最新交易日數據</h3>
+          <p class="text-xs text-slate-400">輸入官方公告數值後將自動覆蓋「推估」標籤並更新全站圖表</p>
+        </div>
+        <button id="close-quick-btn" type="button" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+        <div><label class="block text-slate-400 mb-1">日期</label><input id="q-date" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">上市融資餘額(億)</label><input id="q-bal" type="number" step="0.01" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">融資增減(億)</label><input id="q-diff" type="number" step="0.01" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">上市維持率(%)</label><input id="q-ratio" type="number" step="0.01" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">扣除ETF維持率(%)</label><input id="q-exetf" type="number" step="0.01" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">融券餘額(張)</label><input id="q-short" type="number" step="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">散戶小台多空比(%)</label><input id="q-mtx" type="number" step="0.01" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">選擇權 P/C OI(%)</label><input id="q-pcoi" type="number" step="0.01" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+        <div><label class="block text-slate-400 mb-1">USD/TWD 匯率</label><input id="q-fx" type="number" step="0.001" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white tabular-nums" /></div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="cancel-quick-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white">取消</button>
+        <button id="confirm-quick-btn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-emerald-500 hover:bg-emerald-600 text-white">儲存為官方定案</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">匯入自訂每日融資與法人數據 (CSV)</h3>
+        <button id="close-import-btn" type="button" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        格式：<code class="text-sky-300">日期,維持率,融資餘額,融資增減,加權指數,三大法人合計,外資,投信,自營商</code>（未填法人欄位預設為 0）。
+      </p>
+      <textarea id="import-textarea" rows="5" placeholder="2026/12/14,152.10,4195.00,-43.24,37120.50,185.40,140.20,32.10,13.10" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-xs text-slate-200 font-mono focus:outline-none focus:border-sky-500"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span>選擇 CSV 檔案</span>
+          <input id="import-file-input" type="file" accept=".csv,.txt" class="hidden" />
+        </label>
+        <div class="flex items-center gap-2">
+          <button id="cancel-import-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white">取消</button>
+          <button id="confirm-import-btn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-sky-500 hover:bg-sky-600 text-white">匯入並更新</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RAW_DATA = [{"date": "2026/09/29", "marginDiff": 35.5, "marginBal": 6186.53, "shortDiff": 15991, "shortBal": 217999, "maintRatio": 191.81, "taiex": 47631.96, "foreign": -625.83, "trust": 5.79, "dealer": -164.03, "instTotal": -784.06, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/09/30", "marginDiff": 36.43, "marginBal": 6222.97, "shortDiff": 17295, "shortBal": 235294, "maintRatio": 193.66, "taiex": 47940.13, "foreign": 308.57, "trust": 82.91, "dealer": 12.4, "instTotal": 403.88, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/01", "marginDiff": 75.71, "marginBal": 6298.67, "shortDiff": -1972, "shortBal": 233322, "maintRatio": 195.08, "taiex": 48353.49, "foreign": 219.37, "trust": 58.65, "dealer": 16.59, "instTotal": 294.62, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/02", "marginDiff": 52.37, "marginBal": 6351.04, "shortDiff": -1336, "shortBal": 231986, "maintRatio": 196.99, "taiex": 48475.74, "foreign": 26.22, "trust": 57.69, "dealer": 20.26, "instTotal": 104.17, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/05", "marginDiff": -17.53, "marginBal": 6333.52, "shortDiff": -13528, "shortBal": 218458, "maintRatio": 200.67, "taiex": 49712.04, "foreign": 718.97, "trust": -52.93, "dealer": 109.48, "instTotal": 775.52, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/06", "marginDiff": 43.05, "marginBal": 6376.57, "shortDiff": -3929, "shortBal": 214529, "maintRatio": 199.12, "taiex": 49822.55, "foreign": -66.57, "trust": -142.65, "dealer": 17.21, "instTotal": -192.01, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/07", "marginDiff": 23.44, "marginBal": 6400.01, "shortDiff": 575, "shortBal": 215104, "maintRatio": 198.91, "taiex": 49806.37, "foreign": -130.44, "trust": -33.23, "dealer": -77.96, "instTotal": -241.64, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/08", "marginDiff": 64.05, "marginBal": 6464.06, "shortDiff": -3158, "shortBal": 211946, "maintRatio": 197.06, "taiex": 49313.44, "foreign": -758.52, "trust": 30.09, "dealer": -187.31, "instTotal": -915.75, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/12", "marginDiff": 69.24, "marginBal": 6533.3, "shortDiff": 4243, "shortBal": 216189, "maintRatio": 196.16, "taiex": 49301.96, "foreign": -521.98, "trust": 71.41, "dealer": -142.94, "instTotal": -593.51, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/13", "marginDiff": -83.51, "marginBal": 6449.79, "shortDiff": 9270, "shortBal": 225459, "maintRatio": 189.94, "taiex": 48341.31, "foreign": -1652.91, "trust": 246.25, "dealer": -569.76, "instTotal": -1976.41, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/14", "marginDiff": 65.78, "marginBal": 6515.56, "shortDiff": 3194, "shortBal": 228653, "maintRatio": 191.61, "taiex": 48625.83, "foreign": -200.37, "trust": 160.27, "dealer": -114.71, "instTotal": -154.81, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/15", "marginDiff": -51.4, "marginBal": 6464.16, "shortDiff": 497, "shortBal": 229150, "maintRatio": 181.8, "taiex": 46969.87, "foreign": -3025.55, "trust": 292.83, "dealer": -958.23, "instTotal": -3690.96, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/16", "marginDiff": -8.22, "marginBal": 6455.94, "shortDiff": 4452, "shortBal": 233602, "maintRatio": 183.39, "taiex": 47111.26, "foreign": -461.47, "trust": 110.48, "dealer": -334.14, "instTotal": -685.14, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/19", "marginDiff": -49.76, "marginBal": 6406.18, "shortDiff": -31691, "shortBal": 201911, "maintRatio": 181.29, "taiex": 46822.08, "foreign": -767.43, "trust": 241.42, "dealer": -362.63, "instTotal": -888.64, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/20", "marginDiff": -25.18, "marginBal": 6381.0, "shortDiff": 14001, "shortBal": 215912, "maintRatio": 178.9, "taiex": 46292.93, "foreign": -795.4, "trust": 187.59, "dealer": -355.79, "instTotal": -963.6, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/21", "marginDiff": 62.74, "marginBal": 6443.74, "shortDiff": -23314, "shortBal": 192598, "maintRatio": 182.85, "taiex": 46887.77, "foreign": 22.39, "trust": 127.99, "dealer": -135.71, "instTotal": 14.66, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/22", "marginDiff": -104.93, "marginBal": 6338.8, "shortDiff": 23941, "shortBal": 216539, "maintRatio": 176.99, "taiex": 46041.43, "foreign": -815.82, "trust": 94.92, "dealer": -273.77, "instTotal": -994.67, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/27", "marginDiff": -104.93, "marginBal": 6233.87, "shortDiff": 1169, "shortBal": 217708, "maintRatio": 176.09, "taiex": 46096.23, "foreign": -80.39, "trust": 236.05, "dealer": -123.99, "instTotal": 31.67, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/28", "marginDiff": 89.13, "marginBal": 6323.0, "shortDiff": -24668, "shortBal": 193040, "maintRatio": 183.25, "taiex": 47035.58, "foreign": 159.57, "trust": 143.2, "dealer": 21.65, "instTotal": 324.42, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/29", "marginDiff": 16.11, "marginBal": 6339.11, "shortDiff": -4038, "shortBal": 189002, "maintRatio": 178.44, "taiex": 46368.33, "foreign": -688.15, "trust": 70.44, "dealer": -215.0, "instTotal": -832.71, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/10/30", "marginDiff": -104.43, "marginBal": 6234.68, "shortDiff": 8357, "shortBal": 197359, "maintRatio": 171.74, "taiex": 45211.83, "foreign": -1124.67, "trust": 236.19, "dealer": -513.69, "instTotal": -1402.18, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/02", "marginDiff": -7.69, "marginBal": 6226.99, "shortDiff": -2429, "shortBal": 194930, "maintRatio": 171.7, "taiex": 44920.14, "foreign": -735.21, "trust": 338.16, "dealer": -152.89, "instTotal": -549.93, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/03", "marginDiff": -229.25, "marginBal": 5997.74, "shortDiff": 63031, "shortBal": 257961, "maintRatio": 162.67, "taiex": 43307.54, "foreign": -1073.07, "trust": 184.6, "dealer": -590.54, "instTotal": -1479.01, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/04", "marginDiff": -28.29, "marginBal": 5969.46, "shortDiff": -11149, "shortBal": 246812, "maintRatio": 164.66, "taiex": 42948.91, "foreign": -1499.0, "trust": 272.58, "dealer": -375.19, "instTotal": -1601.6, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/05", "marginDiff": -205.37, "marginBal": 5764.09, "shortDiff": 30239, "shortBal": 277051, "maintRatio": 155.73, "taiex": 41574.72, "foreign": -1024.61, "trust": 225.94, "dealer": -435.27, "instTotal": -1233.94, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/06", "marginDiff": -423.56, "marginBal": 5340.53, "shortDiff": -34285, "shortBal": 242766, "maintRatio": 151.92, "taiex": 39701.64, "foreign": -911.88, "trust": 266.91, "dealer": -494.76, "instTotal": -1139.73, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/09", "marginDiff": 58.63, "marginBal": 5399.16, "shortDiff": -20740, "shortBal": 222026, "maintRatio": 162.45, "taiex": 41661.7, "foreign": -900.56, "trust": 313.12, "dealer": -312.19, "instTotal": -899.63, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/10", "marginDiff": -32.37, "marginBal": 5366.79, "shortDiff": -10895, "shortBal": 211131, "maintRatio": 167.9, "taiex": 42711.92, "foreign": -341.17, "trust": 398.91, "dealer": -175.36, "instTotal": -117.62, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/11", "marginDiff": 44.79, "marginBal": 5411.58, "shortDiff": -2112, "shortBal": 209019, "maintRatio": 174.15, "taiex": 44257.15, "foreign": -7.66, "trust": 185.85, "dealer": 62.57, "instTotal": 240.76, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/12", "marginDiff": -76.83, "marginBal": 5334.75, "shortDiff": 1503, "shortBal": 210522, "maintRatio": 167.22, "taiex": 43091.87, "foreign": -6.85, "trust": 125.68, "dealer": -65.41, "instTotal": 53.42, "exEtfBal": null, "exEtfDiff": null, "exEtfRatio": null, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/13", "marginDiff": 31.24, "marginBal": 5365.99, "shortDiff": -1749, "shortBal": 208773, "maintRatio": 170.67, "taiex": 43675.12, "foreign": 288.37, "trust": 95.39, "dealer": 68.93, "instTotal": 452.68, "exEtfBal": 5031, "exEtfDiff": 33.82, "exEtfRatio": 149.75, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/16", "marginDiff": -121.01, "marginBal": 5244.98, "shortDiff": 8611, "shortBal": 217384, "maintRatio": 158.5, "taiex": 41040.08, "foreign": -701.89, "trust": -183.02, "dealer": -259.03, "instTotal": -1143.94, "exEtfBal": 4907, "exEtfDiff": -124.26, "exEtfRatio": 138.96, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/17", "marginDiff": -157.77, "marginBal": 5087.21, "shortDiff": -9425, "shortBal": 207959, "maintRatio": 153.71, "taiex": 40092.11, "foreign": -380.94, "trust": -38.21, "dealer": -156.97, "instTotal": -576.11, "exEtfBal": 4743, "exEtfDiff": -163.68, "exEtfRatio": 134.24, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/18", "marginDiff": -6.95, "marginBal": 5080.27, "shortDiff": -14415, "shortBal": 193544, "maintRatio": 156.22, "taiex": 40194.91, "foreign": -765.64, "trust": 166.12, "dealer": -42.01, "instTotal": -641.53, "exEtfBal": 4714, "exEtfDiff": -29.33, "exEtfRatio": 136.69, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/19", "marginDiff": -236.58, "marginBal": 4843.68, "shortDiff": 16275, "shortBal": 209819, "maintRatio": 147.9, "taiex": 38426.89, "foreign": -243.12, "trust": 43.9, "dealer": -233.03, "instTotal": -432.25, "exEtfBal": 4457, "exEtfDiff": -256.72, "exEtfRatio": 128.31, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/20", "marginDiff": -491.41, "marginBal": 4352.27, "shortDiff": -10028, "shortBal": 199791, "maintRatio": 140.4, "taiex": 36033.29, "foreign": -95.11, "trust": -73.47, "dealer": -340.83, "instTotal": -509.41, "exEtfBal": 4024, "exEtfDiff": -433.21, "exEtfRatio": 119.53, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/23", "marginDiff": -14.2, "marginBal": 4338.08, "shortDiff": -26834, "shortBal": 172957, "maintRatio": 148.45, "taiex": 36811.89, "foreign": -289.48, "trust": -41.55, "dealer": -190.01, "instTotal": -521.04, "exEtfBal": 3991, "exEtfDiff": -33.18, "exEtfRatio": 126.92, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/24", "marginDiff": 196.97, "marginBal": 4535.05, "shortDiff": 13656, "shortBal": 186613, "maintRatio": 162.34, "taiex": 40122.35, "foreign": -503.9, "trust": 97.63, "dealer": -810.25, "instTotal": -1216.52, "exEtfBal": 4058, "exEtfDiff": 66.51, "exEtfRatio": 139.05, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "eventTag": "120%救市新制", "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null}, {"date": "2026/11/25", "marginDiff": -193.67, "marginBal": 4341.38, "shortDiff": -17248, "shortBal": 169365, "maintRatio": 151.61, "taiex": 38195.43, "foreign": -1236.55, "trust": 550.35, "dealer": -128.33, "instTotal": -814.53, "exEtfBal": 3933, "exEtfDiff": -124.24, "exEtfRatio": 131.35, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/26", "marginDiff": 3.46, "marginBal": 4344.84, "shortDiff": 4256, "shortBal": 173621, "maintRatio": 159.66, "taiex": 39151.81, "foreign": -491.81, "trust": 212.13, "dealer": 128.65, "instTotal": -151.03, "exEtfBal": 3985, "exEtfDiff": 51.85, "exEtfRatio": 139.67, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/27", "marginDiff": -43.13, "marginBal": 4301.72, "shortDiff": 11169, "shortBal": 184790, "maintRatio": 158.41, "taiex": 39308.08, "foreign": -296.28, "trust": 85.21, "dealer": -1.95, "instTotal": -213.03, "exEtfBal": 3953, "exEtfDiff": -32.34, "exEtfRatio": 139.14, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/11/30", "marginDiff": 8.93, "marginBal": 4310.65, "shortDiff": 3382, "shortBal": 188172, "maintRatio": 168.11, "taiex": 41119.55, "foreign": 342.55, "trust": 124.37, "dealer": 69.93, "instTotal": 536.85, "exEtfBal": 3964, "exEtfDiff": 11.67, "exEtfRatio": 148.85, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/01", "marginDiff": 29.88, "marginBal": 4340.52, "shortDiff": 2452, "shortBal": 190624, "maintRatio": 172.84, "taiex": 41540.04, "foreign": 17.61, "trust": 245.84, "dealer": 2.0, "instTotal": 265.44, "exEtfBal": 4003, "exEtfDiff": 38.62, "exEtfRatio": 154.48, "otcIndex": 317.46, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/02", "marginDiff": 1.27, "marginBal": 4341.8, "shortDiff": 11696, "shortBal": 202320, "maintRatio": 168.52, "taiex": 41252.01, "foreign": -2.67, "trust": 49.14, "dealer": -56.94, "instTotal": -10.48, "exEtfBal": 4018, "exEtfDiff": 14.53, "exEtfRatio": 151.31, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/03", "marginDiff": 37.12, "marginBal": 4378.92, "shortDiff": 4126, "shortBal": 206446, "maintRatio": 175.55, "taiex": 42043.09, "foreign": 343.77, "trust": 92.32, "dealer": 72.3, "instTotal": 508.39, "exEtfBal": 4060, "exEtfDiff": 42.15, "exEtfRatio": 158.35, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/04", "marginDiff": -9.1, "marginBal": 4369.82, "shortDiff": 5062, "shortBal": 211508, "maintRatio": 169.67, "taiex": 40963.46, "foreign": -412.18, "trust": 74.05, "dealer": -49.21, "instTotal": -387.34, "exEtfBal": 4065, "exEtfDiff": 5.63, "exEtfRatio": 153.49, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/07", "marginDiff": -93.41, "marginBal": 4276.41, "shortDiff": -10331, "shortBal": 201177, "maintRatio": 159.44, "taiex": 38886.28, "foreign": -107.07, "trust": -67.25, "dealer": -32.46, "instTotal": -206.77, "exEtfBal": 3973, "exEtfDiff": -92.66, "exEtfRatio": 144.17, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/08", "marginDiff": 14.54, "marginBal": 4290.95, "shortDiff": -13839, "shortBal": 187338, "maintRatio": 160.64, "taiex": 38976.81, "foreign": -249.46, "trust": -50.83, "dealer": 18.16, "instTotal": -282.13, "exEtfBal": 3985, "exEtfDiff": 12.29, "exEtfRatio": 145.56, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/09", "marginDiff": 1.05, "marginBal": 4292.0, "shortDiff": -40, "shortBal": 187298, "maintRatio": 158.67, "taiex": 38633.29, "foreign": -357.31, "trust": 21.49, "dealer": -17.55, "instTotal": -353.37, "exEtfBal": 3984, "exEtfDiff": -0.89, "exEtfRatio": 143.99, "otcIndex": null, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": null, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/10", "marginDiff": 42.03, "marginBal": 4334.03, "shortDiff": 11240, "shortBal": 198538, "maintRatio": 161.28, "taiex": 38880.12, "foreign": -82.98, "trust": 18.43, "dealer": -4.58, "instTotal": -69.14, "exEtfBal": 4023, "exEtfDiff": 38.77, "exEtfRatio": 146.82, "otcIndex": null, "otcMarginBal": 1343.0, "otcMarginDiff": 7.11, "otcMaintRatio": 160.76, "otcShortBal": null, "foreignFutOI": null, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/11", "marginDiff": -95.79, "marginBal": 4238.24, "shortDiff": 4597, "shortBal": 203135, "maintRatio": 150.4, "taiex": 36814.39, "foreign": -501.88, "trust": -97.16, "dealer": -108.5, "instTotal": -707.54, "exEtfBal": 3931, "exEtfDiff": -92.2, "exEtfRatio": 136.83, "otcIndex": null, "otcMarginBal": 1317.0, "otcMarginDiff": -26.2, "otcMaintRatio": 148.77, "otcShortBal": null, "foreignFutOI": -96653, "trustFutOI": null, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "eventTag": "崩跌2065點", "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null}, {"date": "2026/12/14", "marginDiff": -41.7, "marginBal": 4196.54, "shortDiff": 12233, "shortBal": 215368, "maintRatio": 149.52, "taiex": 37028.17, "foreign": 249.07, "trust": -20.83, "dealer": 1.55, "instTotal": 229.79, "exEtfBal": 3892, "exEtfDiff": -39.22, "exEtfRatio": 135.96, "otcIndex": 286.98, "otcMarginBal": 1298.0, "otcMarginDiff": -18.09, "otcMaintRatio": 145.89, "otcShortBal": 24798, "foreignFutOI": -91932, "trustFutOI": 97075, "isEst": false, "mtxRetail": null, "tmfRetail": null, "pcRatioVol": null, "pcRatioOI": null, "turnover": null, "usdTwd": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": null, "upCnt": 354, "dnCnt": 656, "govBank": null, "dealerProp": null, "dealerHedge": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/15", "marginDiff": -16.08, "marginBal": 4180.46, "shortDiff": -11748, "shortBal": 203620, "maintRatio": 146.64, "taiex": 36102.06, "foreign": -89.77, "trust": -198.7, "dealer": 5.33, "instTotal": -283.14, "exEtfBal": 3873, "exEtfDiff": -18.06, "exEtfRatio": 133.38, "otcIndex": 280.77, "otcMarginBal": 1285.91, "otcMarginDiff": -12.58, "otcMaintRatio": 142.74, "otcShortBal": 25132, "foreignFutOI": -93429, "trustFutOI": 92265, "isEst": false, "mtxRetail": -3.5, "tmfRetail": null, "pcRatioVol": 100.34, "pcRatioOI": null, "turnover": 6028, "usdTwd": null, "sblSellAmt": 47.78, "basis": -135, "dealerFutOI": null, "instFutNetOI": null, "govBank": null, "dealerProp": null, "dealerHedge": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": null}, {"date": "2026/12/16", "marginDiff": 16.01, "marginBal": 4196.47, "shortDiff": -34175, "shortBal": 169445, "maintRatio": 153.23, "taiex": 36866.52, "foreign": 0.56, "trust": 11.82, "dealer": 33.75, "instTotal": 46.13, "exEtfBal": 3883, "exEtfDiff": 9.24, "exEtfRatio": 140.35, "otcIndex": 290.92, "otcMarginBal": 1279.0, "otcMarginDiff": -6.81, "otcMaintRatio": 150.21, "otcShortBal": 23366, "foreignFutOI": -99571, "trustFutOI": 94826, "isEst": false, "mtxRetail": 14.88, "tmfRetail": 20.5, "pcRatioVol": 93.18, "pcRatioOI": null, "turnover": 8955, "usdTwd": 33.1, "sblSellAmt": 50.62, "basis": -40, "dealerFutOI": null, "instFutNetOI": null, "dealerProp": -7.12, "dealerHedge": 40.86, "eventTag": "台指期結算V轉", "govBank": null, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null}, {"date": "2026/12/17", "marginDiff": 48.79, "marginBal": 4245.27, "shortDiff": 17136, "shortBal": 186581, "maintRatio": 160.59, "taiex": 38267.23, "foreign": -96.22, "trust": 168.78, "dealer": 56.94, "instTotal": 129.5, "exEtfBal": 3932, "exEtfDiff": 48.72, "exEtfRatio": 145.68, "otcIndex": 303.62, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": 156.77, "otcShortBal": null, "foreignFutOI": -101935, "trustFutOI": 99776, "isEst": false, "mtxRetail": 20.09, "tmfRetail": 13.09, "pcRatioVol": 100.21, "pcRatioOI": 56.87, "turnover": 7567, "usdTwd": 33.12, "dealerFutOI": -1155, "instFutNetOI": -3314, "basis": 262, "sblSellAmt": null, "govBank": 24.16, "dealerProp": 37.35, "dealerHedge": 19.58, "upCnt": 841, "dnCnt": 189, "limitUp": 120, "eventTag": "央行升息半碼", "limitDown": null}, {"date": "2026/12/18", "marginDiff": -25.54, "marginBal": 4219.73, "shortDiff": 1402, "shortBal": 187983, "maintRatio": 161.3, "taiex": 38437.38, "foreign": 207.71, "trust": -20.51, "dealer": 17.81, "instTotal": 205.02, "exEtfBal": 3932, "exEtfDiff": 0.0, "exEtfRatio": 146.33, "otcIndex": 300.16, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": 154.98, "otcShortBal": null, "foreignFutOI": -104631, "trustFutOI": 100549, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": 320, "isEst": false, "mtxRetail": 23.09, "tmfRetail": null, "pcRatioVol": 89.17, "pcRatioOI": 38.01, "turnover": 10212, "usdTwd": 33.105, "govBank": -24.0, "dealerProp": 29.38, "dealerHedge": -11.57, "upCnt": 1333, "dnCnt": 997, "limitUp": 51, "limitDown": 8, "eventTag": "富時調整爆兆元量"}, {"date": "2026/12/21", "marginDiff": 20.33, "marginBal": 4240.06, "shortDiff": 4992, "shortBal": 192975, "maintRatio": 162.55, "taiex": 39520.69, "foreign": 472.15, "trust": 32.91, "dealer": 97.82, "instTotal": 602.88, "exEtfBal": 3932, "exEtfDiff": 23.0, "exEtfRatio": 150.77, "otcIndex": 304.8, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": 157.38, "otcShortBal": null, "foreignFutOI": -107488, "trustFutOI": 102386, "dealerFutOI": -3280, "instFutNetOI": -8382, "sblSellAmt": null, "basis": null, "isEst": false, "mtxRetail": 21.47, "tmfRetail": null, "pcRatioVol": 90.04, "pcRatioOI": 56.04, "turnover": 7250, "usdTwd": 33.05, "govBank": null, "dealerProp": 75.08, "dealerHedge": 22.74, "upCnt": 868, "dnCnt": 157, "limitUp": null, "limitDown": null, "eventTag": "大漲1083點・外資+472億"}, {"date": "2026/12/22", "marginDiff": 3.27, "marginBal": 4243.33, "shortDiff": 17033, "shortBal": 210009, "maintRatio": 158.98, "taiex": 38667.49, "foreign": -158.11, "trust": -33.28, "dealer": 0.12, "instTotal": -191.27, "exEtfBal": 3955, "exEtfDiff": 2.0, "exEtfRatio": 147.51, "otcIndex": 304.01, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": 156.97, "otcShortBal": null, "foreignFutOI": -105166, "trustFutOI": null, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": 285, "isEst": false, "mtxRetail": 24.57, "tmfRetail": null, "pcRatioVol": 85.16, "pcRatioOI": 61.35, "turnover": 7072, "usdTwd": 33.12, "govBank": null, "dealerProp": 3.92, "dealerHedge": -3.8, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": "晶片出口法案重挫853點"}, {"date": "2026/12/23", "marginDiff": -41.03, "marginBal": 4202.3, "shortDiff": 15207, "shortBal": 225216, "maintRatio": 151.47, "taiex": 37271.13, "foreign": 103.9, "trust": -77.19, "dealer": -58.74, "instTotal": -32.04, "exEtfBal": 3913, "exEtfDiff": -44.04, "exEtfRatio": 142.18, "otcIndex": 289.94, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": 149.71, "otcShortBal": null, "foreignFutOI": -98603, "trustFutOI": 96365, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": 120, "isEst": false, "mtxRetail": 11.69, "tmfRetail": null, "pcRatioVol": 75.65, "pcRatioOI": 45.46, "turnover": 7081, "usdTwd": 33.07, "govBank": null, "dealerProp": -35.93, "dealerHedge": -22.81, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": "暴跌1396點・外資減空6563口"}, {"date": "2026/12/24", "marginDiff": 0.0, "marginBal": 4202.3, "shortDiff": 0, "shortBal": 225216, "maintRatio": 154.6, "taiex": 38040.02, "foreign": 253.0, "trust": -27.09, "dealer": 20.69, "instTotal": 246.59, "exEtfBal": 3913, "exEtfDiff": 0.0, "exEtfRatio": 145.11, "otcIndex": 290.22, "otcMarginBal": null, "otcMarginDiff": null, "otcMaintRatio": 149.85, "otcShortBal": null, "foreignFutOI": -99484, "trustFutOI": 98617, "dealerFutOI": null, "instFutNetOI": null, "sblSellAmt": null, "basis": 266, "isEst": true, "mtxRetail": 20.96, "tmfRetail": null, "pcRatioVol": 125.24, "pcRatioOI": 59.95, "turnover": 5732, "usdTwd": 33.043, "govBank": null, "dealerProp": 14.51, "dealerHedge": 6.18, "upCnt": null, "dnCnt": null, "limitUp": null, "limitDown": null, "eventTag": "量縮強彈768點・轉折訊號"}];
+
+    function classifySignal(row, idx, arr) {
+      // Overheating point: high maintenance ratio (>=190%) + heavy margin balance (>=6200) or institutional selling
+      if (row.maintRatio >= 190 && (row.marginBal >= 6200 || row.instTotal < 0)) {
+        return { type: 'overheat', label: '過熱警戒點', desc: `維持率 ${row.maintRatio.toFixed(1)}% 高檔過熱` };
+      }
+      // Entry turning point:
+      // 1) Capitulation flush: maintRatio <= 152% and marginDiff <= -150
+      // 2) Extreme low ratio <= 148%
+      // 3) Low ratio <= 156% with institutional net buying > 0
+      if ((row.maintRatio <= 152 && row.marginDiff <= -150) || row.maintRatio <= 148 || (row.maintRatio <= 156 && row.instTotal > 0)) {
+        const reason = row.instTotal > 0 ? '低檔法人轉買' : row.marginDiff <= -150 ? '融資大幅斷頭清洗' : '極端低維持率';
+        return { type: 'entry', label: '可進場轉折點', desc: `${reason} (${row.maintRatio.toFixed(1)}%)` };
+      }
+      return { type: 'neutral', label: '中性觀察', desc: '' };
+    }
+
+    function computeHeatScore(row, idx, arr) {
+      // Normalize maintRatio: 135 -> 0, 205 -> 100
+      const ratioNorm = Math.max(0, Math.min(100, ((row.maintRatio - 135) / 70) * 100));
+      // Normalize marginBal: 4200 -> 0, 6600 -> 100
+      const balNorm = Math.max(0, Math.min(100, ((row.marginBal - 4200) / 2400) * 100));
+      // 5-day inst flow: -4000 -> 0, +2000 -> 100
+      const start = Math.max(0, idx - 4);
+      const sum5d = arr.slice(start, idx + 1).reduce((acc, r) => acc + (r.instTotal || 0), 0);
+      const instNorm = Math.max(0, Math.min(100, ((sum5d + 4000) / 6000) * 100));
+      const wR = (typeof state !== 'undefined' && state.weights) ? state.weights.ratio : 55;
+      const wB = (typeof state !== 'undefined' && state.weights) ? state.weights.bal : 25;
+      const wI = (typeof state !== 'undefined' && state.weights) ? state.weights.inst : 20;
+      const wSum = (wR + wB + wI) || 100;
+      return Math.round(ratioNorm * (wR / wSum) + balNorm * (wB / wSum) + instNorm * (wI / wSum));
+    }
+
+    const state = {
+      dataset: RAW_DATA,
+      range: 60,
+      threshold: 130,
+      showTaiex: true,
+      showExEtf: true,
+      showBal: true,
+      showOtc: true,
+      selectedDate: null,
+      instMode: 'daily',
+      subChartMode: 'marginDiff',
+      calcMode: 'single',
+      portfolio: [
+        { id: 1, name: '2330 台積電', buy: 2150, curr: 2000, lots: 2, lev: 0.6 },
+        { id: 2, name: '2317 鴻海', buy: 240, curr: 218, lots: 5, lev: 0.6 },
+        { id: 3, name: '2454 聯發科', buy: 1620, curr: 1480, lots: 1, lev: 0.6 }
+      ],
+      weights: { ratio: 55, bal: 25, inst: 20 },
+      simLimitDownId: null,
+      search: '',
+      statusFilter: 'all',
+      sortKey: 'date',
+      sortDir: 'desc'
+    };
+
+    let mainChartInstance = null;
+    let instChartInstance = null;
+    let subChartInstance = null;
+
+    function touchLastUpdated() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const txt = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const el = document.getElementById('last-updated-time');
+      if (el) el.textContent = txt;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+        : 'bg-slate-800/95 border-sky-500/40 text-slate-100';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-opacity duration-300 ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function getEnrichedDataset() {
+      return state.dataset.map((r, i, arr) => ({
+        ...r,
+        signal: classifySignal(r, i, arr),
+        heatScore: computeHeatScore(r, i, arr)
+      }));
+    }
+
+    function getSlicedData() {
+      const full = getEnrichedDataset();
+      const n = Math.min(state.range, full.length);
+      return full.slice(full.length - n);
+    }
+
+    function formatSigned(val, decimals = 2, suffix = '') {
+      const num = Number(val);
+      if (Number.isNaN(num)) return '—';
+      const prefix = num > 0 ? '+' : '';
+      return `${prefix}${num.toFixed(decimals)}${suffix}`;
+    }
+
+    function updateKPIs() {
+      const sliced = getSlicedData();
+      if (!sliced.length) return;
+      const latest = sliced[sliced.length - 1];
+      const prev = sliced.length > 1 ? sliced[sliced.length - 2] : latest;
+      const first = sliced[0];
+
+      // Ratio
+      document.getElementById('kpi-ratio').textContent = `${latest.maintRatio.toFixed(2)}%`;
+      const ratioChg = latest.maintRatio - prev.maintRatio;
+      const ratioDiffEl = document.getElementById('kpi-ratio-diff');
+      ratioDiffEl.textContent = formatSigned(ratioChg, 2, '%');
+      ratioDiffEl.className = `text-xs font-semibold tabular-nums ${ratioChg >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+      const badge = document.getElementById('kpi-ratio-badge');
+      if (latest.maintRatio < 140) {
+        badge.textContent = '高風險追繳區';
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      } else if (latest.maintRatio < 160) {
+        badge.textContent = '警戒區';
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else {
+        badge.textContent = '健康區';
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      }
+
+      document.getElementById('kpi-thresh-label').textContent = `距${state.threshold}%`;
+      document.getElementById('kpi-dist-130').textContent = `${latest.maintRatio >= state.threshold ? '+' : ''}${(latest.maintRatio - state.threshold).toFixed(2)}%`;
+      document.getElementById('kpi-ratio-min').textContent = `${Math.min(...sliced.map(d => d.maintRatio)).toFixed(2)}%`;
+
+      // Margin Balance
+      document.getElementById('kpi-bal').innerHTML = `${latest.marginBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<span class="text-sm font-normal text-slate-400 ml-1">億</span>`;
+      const balDiffEl = document.getElementById('kpi-bal-diff');
+      balDiffEl.textContent = formatSigned(latest.marginDiff, 2, '億');
+      balDiffEl.className = `text-xs font-semibold tabular-nums ${latest.marginDiff >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+      const rangeBalDiff = latest.marginBal - first.marginBal;
+      const rangeDiffEl = document.getElementById('kpi-bal-range-diff');
+      rangeDiffEl.textContent = `${rangeBalDiff >= 0 ? '+' : ''}${rangeBalDiff.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}億`;
+      rangeDiffEl.className = rangeBalDiff >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      document.getElementById('kpi-bal-max').textContent = `${Math.max(...sliced.map(d => d.marginBal)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}億`;
+
+      // Ex-ETF KPIs
+      if (latest.exEtfRatio !== null && latest.exEtfRatio !== undefined) {
+        document.getElementById('kpi-exetf-ratio').textContent = `${latest.exEtfRatio.toFixed(2)}%`;
+        const exRChg = (prev.exEtfRatio !== null && prev.exEtfRatio !== undefined) ? latest.exEtfRatio - prev.exEtfRatio : 0;
+        const exRDiffEl = document.getElementById('kpi-exetf-ratio-diff');
+        exRDiffEl.textContent = formatSigned(exRChg, 2, '%');
+        exRDiffEl.className = exRChg >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      }
+      if (latest.exEtfBal !== null && latest.exEtfBal !== undefined) {
+        document.getElementById('kpi-exetf-bal').textContent = `${latest.exEtfBal.toLocaleString('en-US')}億`;
+        const exBDiffEl = document.getElementById('kpi-exetf-bal-diff');
+        exBDiffEl.textContent = formatSigned(latest.exEtfDiff, 1, '億');
+        exBDiffEl.className = (latest.exEtfDiff || 0) >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      }
+
+      // TAIEX
+      if (latest.taiex !== null && prev.taiex !== null && prev.taiex > 0) {
+        document.getElementById('kpi-taiex').textContent = latest.taiex.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const pct = ((latest.taiex - prev.taiex) / prev.taiex) * 100;
+        const chgEl = document.getElementById('kpi-taiex-chg');
+        chgEl.textContent = formatSigned(pct, 2, '%');
+        chgEl.className = `text-xs font-semibold tabular-nums ${pct >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      }
+
+      // Short Balance
+      document.getElementById('kpi-short').textContent = `${latest.shortBal.toLocaleString('en-US')}張`;
+      const shortDiffEl = document.getElementById('kpi-short-diff');
+      shortDiffEl.textContent = `${latest.shortDiff >= 0 ? '+' : ''}${latest.shortDiff.toLocaleString('en-US')}`;
+      shortDiffEl.className = latest.shortDiff >= 0 ? 'text-rose-400' : 'text-emerald-400';
+
+      // Three Institutional Investors
+      const instEl = document.getElementById('kpi-inst-total');
+      instEl.innerHTML = `${formatSigned(latest.instTotal, 2)}<span class="text-xs font-normal text-slate-400 ml-1">億</span>`;
+      instEl.className = `text-2xl font-bold tabular-nums ${latest.instTotal >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+      const last5 = sliced.slice(-5).reduce((a, b) => a + (b.instTotal || 0), 0);
+      const inst5dEl = document.getElementById('kpi-inst-5d');
+      inst5dEl.textContent = `近5日 ${Math.round(last5).toLocaleString('en-US')}億`;
+      inst5dEl.className = `text-[11px] font-medium tabular-nums ${last5 >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+      const fEl = document.getElementById('kpi-foreign');
+      const tEl = document.getElementById('kpi-trust');
+      const dEl = document.getElementById('kpi-dealer');
+      fEl.textContent = formatSigned(latest.foreign, 1);
+      fEl.className = latest.foreign >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      tEl.textContent = formatSigned(latest.trust, 1);
+      tEl.className = latest.trust >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      dEl.textContent = formatSigned(latest.dealer, 1);
+      dEl.className = latest.dealer >= 0 ? 'text-rose-400' : 'text-emerald-400';
+    }
+
+    function updateQuantSection() {
+      const sliced = getSlicedData();
+      const full = getEnrichedDataset();
+      const latest = sliced[sliced.length - 1];
+      const score = latest.heatScore;
+
+      document.getElementById('quant-score-label').textContent = `${score} / 100`;
+      document.getElementById('quant-score-marker').style.left = `calc(${Math.max(2, Math.min(98, score))}% - 3px)`;
+
+      const pill = document.getElementById('quant-regime-pill');
+      if (score >= 75) {
+        pill.textContent = '過熱警戒區（宜減碼防守）';
+        pill.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      } else if (score <= 25) {
+        pill.textContent = '低檔清洗區（追蹤轉折訊號）';
+        pill.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else {
+        pill.textContent = '中性震盪區';
+        pill.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      }
+
+      const last5Inst = sliced.slice(-5).reduce((a, b) => a + b.instTotal, 0);
+      const checks = [
+        {
+          ok: latest.maintRatio <= 155,
+          label: `維持率進入低檔區 (≤155%)`,
+          val: `${latest.maintRatio.toFixed(2)}%`,
+          good: latest.maintRatio <= 155 ? 'text-emerald-400' : 'text-slate-400'
+        },
+        {
+          ok: latest.marginDiff <= -80,
+          label: `融資單日清洗減肥 (≤-80億)`,
+          val: `${formatSigned(latest.marginDiff, 2, '億')}`,
+          good: latest.marginDiff <= -80 ? 'text-emerald-400' : 'text-slate-400'
+        },
+        {
+          ok: latest.instTotal > 0,
+          label: `三大法人單日轉買 (>0億)`,
+          val: `${formatSigned(latest.instTotal, 2, '億')}`,
+          good: latest.instTotal > 0 ? 'text-rose-400' : 'text-amber-300'
+        },
+        {
+          ok: latest.maintRatio >= 190,
+          label: `高檔過熱警戒 (≥190%)`,
+          val: latest.maintRatio >= 190 ? '觸發過熱' : '未過熱',
+          good: latest.maintRatio >= 190 ? 'text-rose-400' : 'text-slate-400'
+        }
+      ];
+
+      document.getElementById('quant-checklist').innerHTML = checks.map(c => `
+        <div class="flex items-center justify-between py-1 border-b border-slate-800/60 last:border-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full ${c.ok ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+            <span class="text-slate-300">${c.label}</span>
+          </div>
+          <span class="font-semibold tabular-nums ${c.good}">${c.val}</span>
+        </div>
+      `).join('');
+
+      const events = full.filter(d => d.signal.type !== 'neutral').slice().reverse();
+      document.getElementById('quant-events-list').innerHTML = events.map(e => {
+        const isEntry = e.signal.type === 'entry';
+        const isSel = state.selectedDate === e.date;
+        return `
+          <button type="button" data-eventdate="${e.date}" class="event-pick-btn w-full flex items-center justify-between py-1.5 px-2 rounded-lg border transition text-left ${isSel ? 'bg-sky-500/20 border-sky-400/60' : 'bg-slate-900/80 border-slate-800/80 hover:border-slate-600'}">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold ${isEntry ? 'text-emerald-400' : 'text-rose-400'}">${isEntry ? '▲ 轉折' : '▼ 過熱'}</span>
+              <span class="text-slate-200 tabular-nums font-medium">${e.date}</span>
+            </div>
+            <span class="text-[11px] text-slate-400 tabular-nums">維持率 ${e.maintRatio.toFixed(1)}% · 法人 ${formatSigned(e.instTotal, 0, '億')}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.event-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectDashboardDate(btn.dataset.eventdate);
+        });
+      });
+
+      // Drawdown comparison bar (Margin % vs TAIEX % across sliced range & 5D)
+      const firstRow = sliced[0];
+      const idxChgRange = firstRow.taiex ? ((latest.taiex - firstRow.taiex) / firstRow.taiex) * 100 : 0;
+      const balChgRange = firstRow.marginBal ? ((latest.marginBal - firstRow.marginBal) / firstRow.marginBal) * 100 : 0;
+      const lagDiff = balChgRange - idxChgRange;
+      const prev5 = sliced[Math.max(0, sliced.length - 6)];
+      const idxChg5d = prev5.taiex ? ((latest.taiex - prev5.taiex) / prev5.taiex) * 100 : 0;
+      const balChg5d = prev5.marginBal ? ((latest.marginBal - prev5.marginBal) / prev5.marginBal) * 100 : 0;
+      document.getElementById('drawdown-compare-bar').innerHTML = `
+        <div class="rounded-lg bg-slate-950/60 border border-slate-800 px-3 py-2 flex items-center justify-between">
+          <span class="text-slate-400">近${sliced.length}日大盤 vs 融資減幅</span>
+          <span class="tabular-nums font-semibold"><span class="${idxChgRange >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(idxChgRange, 1, '%')}</span> / <span class="${balChgRange >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(balChgRange, 1, '%')}</span></span>
+        </div>
+        <div class="rounded-lg bg-slate-950/60 border border-slate-800 px-3 py-2 flex items-center justify-between">
+          <span class="text-slate-400">近5日急跌期去槓桿</span>
+          <span class="tabular-nums font-semibold"><span class="${idxChg5d >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(idxChg5d, 1, '%')}</span> / <span class="${balChg5d >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(balChg5d, 1, '%')}</span></span>
+        </div>
+        <div class="rounded-lg bg-slate-950/60 border border-slate-800 px-3 py-2 flex items-center justify-between">
+          <span class="text-slate-400">融資清洗節奏判讀</span>
+          <span class="font-semibold ${lagDiff < -2 ? 'text-emerald-400' : lagDiff > 2 ? 'text-amber-300' : 'text-sky-300'}">${lagDiff < -2 ? '融資減肥快於跌幅 (籌碼沉澱)' : lagDiff > 2 ? '融資減幅落後跌幅 (恐仍有斷頭)' : '融資與指數同步去槓桿'}</span>
+        </div>
+      `;
+
+      // Quadrant Detection (維持率 × 券資比密度 shortBal / marginBal)
+      const shortDensities = full.slice(-20).map(d => d.marginBal > 0 ? (d.shortBal / d.marginBal) : 0);
+      const avgDensity = shortDensities.reduce((a, b) => a + b, 0) / (shortDensities.length || 1);
+      const currDensity = latest.marginBal > 0 ? (latest.shortBal / latest.marginBal) : 0;
+      const highRatio = latest.maintRatio >= 165;
+      const highShort = currDensity >= avgDensity;
+      let qTitle = '', qDesc = '', qCls = '', qIdx = 0;
+      if (!highRatio && !highShort) {
+        qTitle = '多殺多去槓桿'; qIdx = 0;
+        qCls = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        qDesc = `維持率 (${latest.maintRatio.toFixed(1)}%) 偏低且融券密度 (${currDensity.toFixed(1)} 張/億) 低於20日均值 (${avgDensity.toFixed(1)})，空單獲利回補、多方持續去槓桿。`;
+      } else if (!highRatio && highShort) {
+        qTitle = '恐慌軋空醞釀'; qIdx = 1;
+        qCls = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        qDesc = `維持率處低檔且融券密度高於20日均值，若指數止穩反彈易觸發空單回補軋空。`;
+      } else if (highRatio && highShort) {
+        qTitle = '高檔軋空行情'; qIdx = 2;
+        qCls = 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+        qDesc = `維持率充裕且融券空單偏高，多方具軋空動能。`;
+      } else {
+        qTitle = '融資過熱警戒'; qIdx = 3;
+        qCls = 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        qDesc = `維持率偏高且融券空單稀疏，散戶槓桿單邊偏多，須防高檔反轉。`;
+      }
+      const qBadge = document.getElementById('quadrant-badge');
+      qBadge.textContent = qTitle;
+      qBadge.className = `px-2 py-0.5 rounded-full text-[11px] font-semibold border ${qCls}`;
+      document.getElementById('quadrant-desc').textContent = qDesc;
+      const qBoxes = ['多殺多去槓桿 (低維持/低券)', '恐慌軋空醞釀 (低維持/高券)', '高檔軋空行情 (高維持/高券)', '融資過熱警戒 (高維持/低券)'];
+      document.getElementById('quadrant-grid').innerHTML = qBoxes.map((lbl, i) => `
+        <div class="px-2 py-1.5 rounded-lg border text-center ${i === qIdx ? 'bg-sky-500/20 border-sky-400 text-white font-semibold' : 'bg-slate-900/50 border-slate-800 text-slate-500'}">${lbl}</div>
+      `).join('');
+
+      // Backtest Win-Rate (T+5, T+10, T+20)
+      function calcBacktest(type) {
+        const horizons = [5, 10, 20];
+        const res = { n: 0 };
+        const idxs = [];
+        full.forEach((d, idx) => { if (d.signal.type === type) idxs.push(idx); });
+        res.n = idxs.length;
+        horizons.forEach(h => {
+          const rets = [];
+          idxs.forEach(i => {
+            if (i + h < full.length && full[i].taiex && full[i + h].taiex) {
+              rets.push(((full[i + h].taiex - full[i].taiex) / full[i].taiex) * 100);
+            }
+          });
+          if (!rets.length) {
+            res[h] = { avg: null, win: null, cnt: 0 };
+          } else {
+            const avg = rets.reduce((a, b) => a + b, 0) / rets.length;
+            const wins = rets.filter(r => type === 'entry' ? r > 0 : r < 0).length;
+            res[h] = { avg, win: (wins / rets.length) * 100, cnt: rets.length };
+          }
+        });
+        return res;
+      }
+      const btEntry = calcBacktest('entry');
+      const btOver = calcBacktest('overheat');
+      function fmtBtCell(obj) {
+        if (!obj || obj.avg === null) return '<span class="text-slate-500">樣本不足</span>';
+        const cls = obj.avg >= 0 ? 'text-rose-400' : 'text-emerald-400';
+        return `<span class="${cls} font-semibold">${formatSigned(obj.avg, 1, '%')}</span> <span class="text-slate-400">(${obj.win.toFixed(0)}%)</span>`;
+      }
+      document.getElementById('backtest-table').innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="text-slate-400 border-b border-slate-800">
+              <th class="py-1 pr-2">訊號類型 (N)</th>
+              <th class="py-1 px-1 text-right">T+5 均報(勝率)</th>
+              <th class="py-1 px-1 text-right">T+10 均報(勝率)</th>
+              <th class="py-1 pl-1 text-right">T+20 均報(勝率)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 tabular-nums">
+            <tr>
+              <td class="py-1.5 pr-2 text-emerald-400 font-medium">▲ 可進場 (${btEntry.n})</td>
+              <td class="py-1.5 px-1 text-right">${fmtBtCell(btEntry[5])}</td>
+              <td class="py-1.5 px-1 text-right">${fmtBtCell(btEntry[10])}</td>
+              <td class="py-1.5 pl-1 text-right">${fmtBtCell(btEntry[20])}</td>
+            </tr>
+            <tr>
+              <td class="py-1.5 pr-2 text-rose-400 font-medium">▼ 過熱警戒 (${btOver.n})</td>
+              <td class="py-1.5 px-1 text-right">${fmtBtCell(btOver[5])}</td>
+              <td class="py-1.5 px-1 text-right">${fmtBtCell(btOver[10])}</td>
+              <td class="py-1.5 pl-1 text-right">${fmtBtCell(btOver[20])}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    function selectDashboardDate(dateStr) {
+      state.selectedDate = (state.selectedDate === dateStr) ? null : dateStr;
+      const bar = document.getElementById('selected-day-bar');
+      if (state.selectedDate) {
+        const row = getEnrichedDataset().find(d => d.date === state.selectedDate);
+        if (row) {
+          bar.classList.remove('hidden');
+          document.getElementById('selected-day-text').innerHTML = `鎖定日期 <strong class="text-white">${row.date}</strong> · 加權 <strong class="text-sky-300">${row.taiex ? row.taiex.toLocaleString('en-US') : '—'}</strong> · 維持率 <strong class="text-amber-300">${row.maintRatio.toFixed(2)}%</strong> · 融資增減 <strong class="${row.marginDiff >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(row.marginDiff, 2, '億')}</strong> · 三大法人 <strong class="${row.instTotal >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(row.instTotal, 2, '億')}</strong>`;
+        }
+      } else {
+        bar.classList.add('hidden');
+      }
+      updateQuantSection();
+      updateAdvancedPanel();
+      renderMainChart();
+      renderTable();
+      if (state.selectedDate) {
+        const tr = document.querySelector(`tr[data-rowdate="${state.selectedDate}"]`);
+        if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function renderMainChart() {
+      const sliced = getSlicedData();
+      const labels = sliced.map(d => d.date.slice(5));
+      const ratios = sliced.map(d => d.maintRatio);
+      const balances = sliced.map(d => d.marginBal);
+      const taiexSeries = sliced.map(d => d.taiex);
+
+      const entryMarkers = sliced.map(d => d.signal.type === 'entry' ? d.maintRatio : null);
+      const overheatMarkers = sliced.map(d => d.signal.type === 'overheat' ? d.maintRatio : null);
+
+      const datasets = [
+        {
+          label: '融資維持率 (%)',
+          data: ratios,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.10)',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          fill: true,
+          tension: 0.25,
+          yAxisID: 'yRatio',
+          order: 2
+        },
+        {
+          label: '▲ 可進場轉折點',
+          data: entryMarkers,
+          borderColor: '#10b981',
+          backgroundColor: '#10b981',
+          pointStyle: 'triangle',
+          pointRadius: 6,
+          pointHoverRadius: 8,
+          showLine: false,
+          yAxisID: 'yRatio',
+          order: 0
+        },
+        {
+          label: '▼ 過熱警戒點',
+          data: overheatMarkers,
+          borderColor: '#f43f5e',
+          backgroundColor: '#f43f5e',
+          pointStyle: 'triangle',
+          rotation: 180,
+          pointRadius: 6,
+          pointHoverRadius: 8,
+          showLine: false,
+          yAxisID: 'yRatio',
+          order: 0
+        },
+        {
+          label: '160% 警戒線',
+          data: sliced.map(() => 160),
+          borderColor: 'rgba(245, 158, 11, 0.45)',
+          borderWidth: 1,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          fill: false,
+          yAxisID: 'yRatio',
+          order: 4
+        },
+        {
+          label: `${state.threshold}% 追繳線`,
+          data: sliced.map(() => state.threshold),
+          borderColor: 'rgba(244, 63, 94, 0.65)',
+          borderWidth: 1.3,
+          borderDash: [3, 3],
+          pointRadius: 0,
+          fill: false,
+          yAxisID: 'yRatio',
+          order: 5
+        }
+      ];
+
+      if (state.showBal) {
+        datasets.push({
+          label: '融資餘額 (億元)',
+          data: balances,
+          borderColor: '#a78bfa',
+          borderWidth: 1.8,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.25,
+          yAxisID: 'yBal',
+          order: 3
+        });
+      }
+
+      if (state.showExEtf) {
+        datasets.push({
+          label: '不含ETF維持率 (%)',
+          data: sliced.map(d => d.exEtfRatio),
+          borderColor: '#f59e0b',
+          borderWidth: 2,
+          borderDash: [2, 2],
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          spanGaps: false,
+          fill: false,
+          tension: 0.25,
+          yAxisID: 'yRatio',
+          order: 1
+        });
+      }
+
+      if (state.showOtc) {
+        datasets.push({
+          label: '上櫃維持率 (%)',
+          data: sliced.map(d => d.otcMaintRatio),
+          borderColor: '#22d3ee',
+          backgroundColor: '#22d3ee',
+          borderWidth: 2,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          spanGaps: true,
+          fill: false,
+          tension: 0.2,
+          yAxisID: 'yRatio',
+          order: 1
+        });
+      }
+
+      if (state.selectedDate) {
+        datasets.push({
+          label: '鎖定事件日',
+          data: sliced.map(d => d.date === state.selectedDate ? d.maintRatio : null),
+          borderColor: '#ffffff',
+          backgroundColor: '#38bdf8',
+          pointRadius: 8,
+          pointHoverRadius: 9,
+          pointBorderWidth: 2.5,
+          showLine: false,
+          yAxisID: 'yRatio',
+          order: 0
+        });
+      }
+
+      if (state.showTaiex) {
+        datasets.push({
+          label: '加權指數',
+          data: taiexSeries,
+          borderColor: '#fb7185',
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: false,
+          tension: 0.2,
+          yAxisID: 'yTaiex',
+          order: 1
+        });
+      }
+
+      const scales = {
+        x: {
+          grid: { color: 'rgba(148, 163, 184, 0.08)' },
+          ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 10 }
+        },
+        yRatio: {
+          type: 'linear',
+          position: 'left',
+          suggestedMin: 115,
+          suggestedMax: 205,
+          grid: { color: 'rgba(148, 163, 184, 0.08)' },
+          ticks: { color: '#38bdf8', font: { size: 11 }, callback: v => v + '%' }
+        }
+      };
+
+      if (state.showTaiex) {
+        scales.yTaiex = {
+          type: 'linear',
+          position: 'right',
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#fb7185', font: { size: 11 }, callback: v => (v / 1000).toFixed(0) + 'k' }
+        };
+      }
+      if (state.showBal) {
+        scales.yBal = {
+          type: 'linear',
+          position: 'right',
+          display: !state.showTaiex,
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#a78bfa', font: { size: 11 }, callback: v => v.toLocaleString() + '億' }
+        };
+      }
+
+      if (mainChartInstance) mainChartInstance.destroy();
+      const ctx = document.getElementById('mainChart').getContext('2d');
+      mainChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#cbd5e1',
+                font: { size: 11 },
+                boxWidth: 11,
+                filter: item => !item.text.includes('線')
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.95)',
+              borderColor: '#334155',
+              borderWidth: 1,
+              padding: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const lbl = ctx.dataset.label || '';
+                  if (ctx.parsed.y === null) return null;
+                  if (lbl.includes('維持率') || lbl.includes('轉折') || lbl.includes('過熱')) return `${lbl}: ${ctx.parsed.y.toFixed(2)}%`;
+                  if (lbl.includes('餘額')) return `${lbl}: ${ctx.parsed.y.toLocaleString()} 億元`;
+                  if (lbl.includes('加權')) return `${lbl}: ${ctx.parsed.y.toLocaleString()} 點`;
+                  return `${lbl}: ${ctx.parsed.y}%`;
+                }
+              }
+            }
+          },
+          scales
+        }
+      });
+    }
+
+    function renderInstChart() {
+      const sliced = getSlicedData();
+      const labels = sliced.map(d => d.date.slice(5));
+      const isDaily = state.instMode === 'daily';
+      const isFutures = state.instMode === 'futures';
+
+      document.getElementById('instchart-title').textContent = isFutures ? '台指期三大法人未平倉 (口)' : isDaily ? '三大法人每日進出量 (億元)' : '三大法人累計買賣超 (億元)';
+      document.getElementById('instchart-desc').textContent = isFutures ? '外資期貨淨空單與投信 ETF 避險淨多單對照' : isDaily ? '外資・投信・自營商買賣超結構與合計' : '區間累計外資與三大法人資金流向';
+
+      let datasets;
+      if (isFutures) {
+        const futRows = sliced.filter(d => d.foreignFutOI !== null && d.foreignFutOI !== undefined);
+        const fLabels = futRows.map(d => d.date.slice(5));
+        datasets = [
+          {
+            type: 'bar',
+            label: '外資台指期淨OI (口)',
+            data: futRows.map(d => d.foreignFutOI),
+            backgroundColor: 'rgba(16, 185, 129, 0.75)'
+          },
+          {
+            type: 'bar',
+            label: '投信台指期淨OI (口)',
+            data: futRows.map(d => d.trustFutOI),
+            backgroundColor: 'rgba(244, 63, 94, 0.75)'
+          },
+          {
+            type: 'line',
+            label: '三大法人合計淨OI (口)',
+            data: futRows.map(d => d.instFutNetOI),
+            borderColor: '#38bdf8',
+            backgroundColor: '#38bdf8',
+            borderWidth: 2.2,
+            pointRadius: 4,
+            spanGaps: true
+          }
+        ];
+        if (instChartInstance) instChartInstance.destroy();
+        const ctxF = document.getElementById('instChart').getContext('2d');
+        instChartInstance = new Chart(ctxF, {
+          type: 'bar',
+          data: { labels: fLabels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 } },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                borderColor: '#334155',
+                borderWidth: 1,
+                callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y !== null ? c.parsed.y.toLocaleString('en-US') + ' 口' : '—'}` }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+              y: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => `${(v/1000).toFixed(0)}k` } }
+            }
+          }
+        });
+        return;
+      } else if (isDaily) {
+        datasets = [
+          {
+            type: 'bar',
+            label: '外資 (億)',
+            data: sliced.map(d => d.foreign),
+            backgroundColor: 'rgba(56, 189, 248, 0.75)',
+            stack: 'inst',
+            order: 2
+          },
+          {
+            type: 'bar',
+            label: '投信 (億)',
+            data: sliced.map(d => d.trust),
+            backgroundColor: 'rgba(244, 63, 94, 0.85)',
+            stack: 'inst',
+            order: 2
+          },
+          {
+            type: 'bar',
+            label: '自營商 (億)',
+            data: sliced.map(d => d.dealer),
+            backgroundColor: 'rgba(245, 158, 11, 0.75)',
+            stack: 'inst',
+            order: 2
+          },
+          {
+            type: 'line',
+            label: '法人合計',
+            data: sliced.map(d => d.instTotal),
+            borderColor: '#f8fafc',
+            borderWidth: 1.5,
+            pointRadius: 0,
+            tension: 0.2,
+            order: 1
+          }
+        ];
+      } else {
+        let sumF = 0, sumT = 0, sumAll = 0;
+        const cumF = [], cumT = [], cumAll = [];
+        sliced.forEach(d => {
+          sumF += d.foreign;
+          sumT += d.trust;
+          sumAll += d.instTotal;
+          cumF.push(Number(sumF.toFixed(1)));
+          cumT.push(Number(sumT.toFixed(1)));
+          cumAll.push(Number(sumAll.toFixed(1)));
+        });
+        datasets = [
+          { type: 'line', label: '累計合計', data: cumAll, borderColor: '#f8fafc', borderWidth: 2, pointRadius: 0, tension: 0.2 },
+          { type: 'line', label: '累計外資', data: cumF, borderColor: '#38bdf8', borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+          { type: 'line', label: '累計投信', data: cumT, borderColor: '#f43f5e', borderWidth: 1.8, pointRadius: 0, tension: 0.2 }
+        ];
+      }
+
+      if (instChartInstance) instChartInstance.destroy();
+      const ctx = document.getElementById('instChart').getContext('2d');
+      instChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.95)',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatSigned(ctx.parsed.y, 2, ' 億元')}`
+              }
+            }
+          },
+          scales: {
+            x: { stacked: isDaily, grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 7 } },
+            y: { stacked: isDaily, grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => `${v}億` } }
+          }
+        }
+      });
+    }
+
+    function renderSubChart() {
+      const sliced = getSlicedData();
+      const mode = state.subChartMode;
+      const covEl = document.getElementById('subchart-coverage');
+      const titleEl = document.getElementById('subchart-title');
+      const descEl = document.getElementById('subchart-desc');
+
+      if (subChartInstance) subChartInstance.destroy();
+      const ctx = document.getElementById('subChart').getContext('2d');
+
+      if (mode === 'marginDiff' || mode === 'shortBal') {
+        const isMargin = mode === 'marginDiff';
+        covEl.classList.add('hidden');
+        titleEl.textContent = isMargin ? '每日融資增減 (億元)' : '每日融券餘額 (張)';
+        descEl.textContent = isMargin ? '紅柱為融資增加，綠柱為融資減肥' : '觀察空單避險與嘎空力道變化';
+        const labels = sliced.map(d => d.date.slice(5));
+        const dataValues = sliced.map(d => isMargin ? d.marginDiff : d.shortBal);
+        const bgColors = isMargin
+          ? dataValues.map(v => v >= 0 ? 'rgba(244, 63, 94, 0.75)' : 'rgba(16, 185, 129, 0.75)')
+          : 'rgba(99, 102, 241, 0.65)';
+        subChartInstance = new Chart(ctx, {
+          type: isMargin ? 'bar' : 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: isMargin ? '融資增減 (億)' : '融券餘額 (張)',
+              data: dataValues,
+              backgroundColor: bgColors,
+              borderColor: isMargin ? bgColors : '#818cf8',
+              borderWidth: isMargin ? 0 : 2,
+              borderRadius: isMargin ? 3 : 0,
+              pointRadius: 0,
+              fill: !isMargin,
+              tension: 0.25
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                borderColor: '#334155',
+                borderWidth: 1,
+                callbacks: {
+                  label: (c) => isMargin
+                    ? `融資增減: ${formatSigned(c.parsed.y, 2, ' 億元')}`
+                    : `融券餘額: ${c.parsed.y.toLocaleString()} 張`
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 7 } },
+              y: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => isMargin ? `${v}億` : `${(v / 1000).toFixed(0)}k` } }
+            }
+          }
+        });
+        return;
+      }
+
+      // Sentiment & OTC historical curves (only plot verified non-null days, no interpolation)
+      let validRows = [], datasets = [], yFmt = (v) => `${v}%`, showLegend = false;
+      if (mode === 'mtxRetail') {
+        validRows = sliced.filter(d => d.mtxRetail !== null && d.mtxRetail !== undefined);
+        titleEl.textContent = '小台散戶多空比走勢 (%)';
+        descEl.textContent = '反向情緒指標：正值越高代表散戶偏多擁擠';
+        datasets = [
+          {
+            label: '小台散戶多空比 (%)',
+            data: validRows.map(d => d.mtxRetail),
+            borderColor: '#fb7185',
+            backgroundColor: 'rgba(251, 113, 133, 0.14)',
+            borderWidth: 2,
+            pointRadius: 3,
+            fill: true,
+            tension: 0.25,
+            spanGaps: false
+          },
+          {
+            label: '0% 基準線',
+            data: validRows.map(() => 0),
+            borderColor: 'rgba(148, 163, 184, 0.4)',
+            borderDash: [4, 4],
+            borderWidth: 1,
+            pointRadius: 0
+          }
+        ];
+      } else if (mode === 'pcRatio') {
+        validRows = sliced.filter(d => (d.pcRatioOI !== null && d.pcRatioOI !== undefined) || (d.pcRatioVol !== null && d.pcRatioVol !== undefined));
+        titleEl.textContent = '選擇權 P/C Ratio 走勢 (%)';
+        descEl.textContent = '低於 80% 偏空防禦，高於 100% 偏多支撐';
+        showLegend = true;
+        datasets = [
+          {
+            label: 'P/C 未平倉比 (OI)',
+            data: validRows.map(d => d.pcRatioOI),
+            borderColor: '#fbbf24',
+            borderWidth: 2,
+            pointRadius: 3,
+            tension: 0.25,
+            spanGaps: false
+          },
+          {
+            label: 'P/C 成交量比',
+            data: validRows.map(d => d.pcRatioVol),
+            borderColor: '#38bdf8',
+            borderWidth: 2,
+            pointRadius: 3,
+            tension: 0.25,
+            spanGaps: false
+          }
+        ];
+      } else if (mode === 'otcMaintRatio') {
+        validRows = sliced.filter(d => d.otcMaintRatio !== null && d.otcMaintRatio !== undefined);
+        titleEl.textContent = '上櫃 (OTC) 融資維持率 (%)';
+        descEl.textContent = `虛線為 ${state.threshold}% 追繳門檻，觀察中小型股清洗`;
+        datasets = [
+          {
+            label: '上櫃融資維持率 (%)',
+            data: validRows.map(d => d.otcMaintRatio),
+            borderColor: '#22d3ee',
+            backgroundColor: 'rgba(34, 211, 238, 0.12)',
+            borderWidth: 2,
+            pointRadius: 3,
+            fill: true,
+            tension: 0.25,
+            spanGaps: false
+          },
+          {
+            label: `${state.threshold}% 追繳線`,
+            data: validRows.map(() => state.threshold),
+            borderColor: 'rgba(244, 63, 94, 0.65)',
+            borderDash: [4, 4],
+            borderWidth: 1.5,
+            pointRadius: 0
+          }
+        ];
+      }
+
+      if (validRows.length) {
+        covEl.textContent = `區間內已蒐集 ${validRows.length}/${sliced.length} 日（${validRows[0].date.slice(5)}–${validRows[validRows.length - 1].date.slice(5)}），缺值日不插值`;
+        covEl.classList.remove('hidden');
+      } else {
+        covEl.textContent = '目前所選區間尚無已蒐集的官方數據';
+        covEl.classList.remove('hidden');
+      }
+
+      subChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels: validRows.map(d => d.date.slice(5)), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: showLegend, labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.95)',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                label: (c) => c.parsed.y !== null ? `${c.dataset.label}: ${c.parsed.y.toFixed(2)}%` : ''
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 7 } },
+            y: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: yFmt } }
+          }
+        }
+      });
+    }
+
+    function updateStressTest() {
+      const pct = parseFloat(document.getElementById('stress-slider').value) || 0;
+      const latest = state.dataset[state.dataset.length - 1];
+      const baseTaiex = latest.taiex || 36814.39;
+      const baseListed = latest.maintRatio || 150.40;
+      const baseExEtf = 136.83;
+
+      const factor = 1 + pct / 100;
+      const simTaiex = baseTaiex * factor;
+      const simListed = baseListed * factor;
+      const simExEtf = baseExEtf * factor;
+
+      const pctLabel = document.getElementById('stress-pct-label');
+      pctLabel.textContent = `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+      pctLabel.className = `text-sm font-bold tabular-nums ${pct > 0 ? 'text-rose-400' : pct < 0 ? 'text-emerald-400' : 'text-sky-400'}`;
+
+      document.getElementById('stress-taiex').textContent = simTaiex.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const th = state.threshold;
+      const listedEl = document.getElementById('stress-listed-ratio');
+      listedEl.textContent = `${simListed.toFixed(2)}%`;
+      listedEl.className = `text-base sm:text-lg font-bold mt-1 tabular-nums ${simListed < th ? 'text-rose-400' : simListed < 150 ? 'text-amber-300' : 'text-emerald-400'}`;
+
+      const exEtfEl = document.getElementById('stress-exetf-ratio');
+      exEtfEl.textContent = `${simExEtf.toFixed(2)}%`;
+      exEtfEl.className = `text-base sm:text-lg font-bold mt-1 tabular-nums ${simExEtf < th ? 'text-rose-400' : simExEtf < 150 ? 'text-amber-300' : 'text-emerald-400'}`;
+
+      const verdictEl = document.getElementById('stress-verdict');
+      if (simListed < th) {
+        verdictEl.className = 'text-xs px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-200';
+        verdictEl.textContent = `極高風險：連同 ETF 在內的整體上市維持率皆跌破 ${th}% 追繳線，市場將面臨全面性追繳與強制平倉賣壓！`;
+      } else if (simExEtf < th) {
+        verdictEl.className = 'text-xs px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300';
+        verdictEl.textContent = `注意：在此情境下，「上市扣除 ETF」維持率將跌破 ${th}% 追繳線，個股恐觸發新一波融資追繳與斷頭賣壓。`;
+      } else if (simListed < 160) {
+        verdictEl.className = 'text-xs px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300';
+        verdictEl.textContent = '警戒區間：整體槓桿仍處緊繃狀態，高融資使用率個股仍須留意補繳壓力。';
+      } else {
+        verdictEl.className = 'text-xs px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
+        verdictEl.textContent = '安全回穩：整體維持率回到 160% 以上健康區間，市場短線追繳壓力可望緩解。';
+      }
+    }
+
+    function updatePersonalCalc() {
+      const buy = Math.max(0.01, parseFloat(document.getElementById('calc-buy').value) || 0);
+      const curr = Math.max(0, parseFloat(document.getElementById('calc-curr').value) || 0);
+      const lots = Math.max(1, parseInt(document.getElementById('calc-lots').value, 10) || 1);
+      const lev = parseFloat(document.getElementById('calc-leverage').value) || 0.6;
+
+      const th = state.threshold;
+      const loan = buy * 1000 * lots * lev;
+      const currVal = curr * 1000 * lots;
+      const ratio = loan > 0 ? (currVal / loan) * 100 : 0;
+      const callPrice = (loan * (th / 100)) / (1000 * lots);
+      const target166Val = loan * 1.66;
+      const topup = ratio < th ? Math.max(0, Math.round(target166Val - currVal)) : 0;
+
+      document.getElementById('calc-call-label').textContent = `${th}% 追繳價位`;
+      const ratioEl = document.getElementById('calc-ratio');
+      ratioEl.textContent = `${ratio.toFixed(2)}%`;
+      ratioEl.className = `text-base sm:text-lg font-bold mt-1 tabular-nums ${ratio < th ? 'text-rose-400' : ratio < 150 ? 'text-amber-300' : 'text-emerald-400'}`;
+
+      document.getElementById('calc-call-price').textContent = `${callPrice.toFixed(2)} 元`;
+      document.getElementById('calc-loan').textContent = `${Math.round(loan).toLocaleString('en-US')}`;
+      document.getElementById('calc-topup').textContent = `${topup.toLocaleString('en-US')} 元`;
+
+      const statusEl = document.getElementById('calc-status');
+      if (ratio < th) {
+        statusEl.className = 'text-xs px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-200';
+        statusEl.textContent = `已跌破 ${th}% 追繳線！依規定需於 T+2 日內補繳保證金約 ${topup.toLocaleString('en-US')} 元（將維持率補回 166% 以上），否則將遭斷頭處分。`;
+      } else {
+        const bufferPct = curr > 0 ? ((callPrice - curr) / curr) * 100 : 0;
+        if (ratio < 150) {
+          statusEl.className = 'text-xs px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300';
+          statusEl.textContent = `維持率低於 150% 警戒水位，距離 ${th}% 追繳價位 (${callPrice.toFixed(2)} 元) 尚有 ${bufferPct.toFixed(2)}% 緩衝空間。`;
+        } else {
+          statusEl.className = 'text-xs px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
+          statusEl.textContent = `槓桿維持率安全，距離 ${th}% 追繳價位 (${callPrice.toFixed(2)} 元) 尚有 ${bufferPct.toFixed(2)}% 下跌空間。`;
+        }
+      }
+    }
+
+    function renderPortfolioCalc() {
+      const th = state.threshold;
+      let totalVal = 0;
+      let totalLoan = 0;
+      const tbody = document.getElementById('portfolio-body');
+
+      const enrichedPort = state.portfolio.map(p => {
+        const loan = Math.max(0, p.buy) * 1000 * Math.max(1, p.lots) * p.lev;
+        const val = Math.max(0, p.curr) * 1000 * Math.max(1, p.lots);
+        const ratio = loan > 0 ? (val / loan) * 100 : 0;
+        totalVal += val;
+        totalLoan += loan;
+        return { ...p, loan, val, ratio };
+      });
+
+      tbody.innerHTML = enrichedPort.map(p => {
+        const rCls = p.ratio < th ? 'text-rose-400 font-bold' : p.ratio < 150 ? 'text-amber-300 font-semibold' : 'text-emerald-400';
+        return `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-1.5 px-2"><input data-pid="${p.id}" data-field="name" type="text" value="${p.name}" class="port-input w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" /></td>
+            <td class="py-1.5 px-2 text-right"><input data-pid="${p.id}" data-field="buy" type="number" min="0.1" step="1" value="${p.buy}" class="port-input w-16 text-right bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" /></td>
+            <td class="py-1.5 px-2 text-right"><input data-pid="${p.id}" data-field="curr" type="number" min="0.1" step="1" value="${p.curr}" class="port-input w-16 text-right bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" /></td>
+            <td class="py-1.5 px-2 text-right"><input data-pid="${p.id}" data-field="lots" type="number" min="1" step="1" value="${p.lots}" class="port-input w-12 text-right bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-white" /></td>
+            <td class="py-1.5 px-2 text-right">
+              <select data-pid="${p.id}" data-field="lev" class="port-input bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-xs text-white">
+                <option value="0.6" ${p.lev === 0.6 ? 'selected' : ''}>6成</option>
+                <option value="0.5" ${p.lev === 0.5 ? 'selected' : ''}>5成</option>
+                <option value="0.4" ${p.lev === 0.4 ? 'selected' : ''}>4成</option>
+              </select>
+            </td>
+            <td class="py-1.5 px-2 text-right ${rCls}">${p.ratio.toFixed(1)}% <span class="block text-[10px] text-slate-400">(${((p.curr - (p.buy * p.lev * th / 100)) >= 0 ? '緩衝+' : '缺口')}${Math.abs(p.curr - (p.buy * p.lev * th / 100)).toFixed(1)})</span></td>
+            <td class="py-1.5 px-2 text-center space-x-1">
+              <button type="button" data-simid="${p.id}" class="port-sim-btn px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px]">跌停</button>
+              <button type="button" data-delid="${p.id}" class="port-del-btn px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px]">刪</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const portRatio = totalLoan > 0 ? (totalVal / totalLoan) * 100 : 0;
+      const portTopup = portRatio < th ? Math.max(0, Math.round(totalLoan * 1.66 - totalVal)) : 0;
+      const equity = totalVal - totalLoan;
+      const effLev = totalVal > 0 ? (equity > 0 ? (totalVal / equity) : Infinity) : 0;
+      const maxDdPct = totalVal > 0 ? ((totalVal - totalLoan * (th / 100)) / totalVal) * 100 : 0;
+
+      const portRatioEl = document.getElementById('port-ratio');
+      portRatioEl.textContent = `${portRatio.toFixed(2)}%`;
+      portRatioEl.className = `text-base font-bold mt-0.5 tabular-nums ${portRatio < th ? 'text-rose-400' : portRatio < 150 ? 'text-amber-300' : 'text-emerald-400'}`;
+      document.getElementById('port-loan').textContent = `${Math.round(totalLoan).toLocaleString('en-US')} 元`;
+      document.getElementById('port-topup').textContent = `${portTopup.toLocaleString('en-US')} 元`;
+
+      const levEl = document.getElementById('port-leverage');
+      if (!totalVal) {
+        levEl.textContent = '--';
+        levEl.className = 'text-base font-bold text-slate-400 mt-0.5 tabular-nums';
+      } else if (!Number.isFinite(effLev)) {
+        levEl.textContent = '負淨值';
+        levEl.className = 'text-base font-bold text-rose-400 mt-0.5 tabular-nums';
+      } else {
+        levEl.textContent = `${effLev.toFixed(2)}x`;
+        levEl.className = `text-base font-bold mt-0.5 tabular-nums ${effLev >= 3.5 ? 'text-rose-400' : effLev >= 2.5 ? 'text-amber-300' : 'text-sky-300'}`;
+      }
+
+      document.getElementById('port-max-dd-label').textContent = `距${th}%最大跌幅`;
+      const ddEl = document.getElementById('port-max-dd');
+      if (!totalVal) {
+        ddEl.textContent = '--';
+        ddEl.className = 'text-base font-bold text-slate-400 mt-0.5 tabular-nums';
+      } else if (maxDdPct >= 0) {
+        ddEl.textContent = `-${maxDdPct.toFixed(1)}%`;
+        ddEl.className = `text-base font-bold mt-0.5 tabular-nums ${maxDdPct < 10 ? 'text-amber-300' : 'text-emerald-400'}`;
+      } else {
+        ddEl.textContent = `已破${Math.abs(maxDdPct).toFixed(1)}%`;
+        ddEl.className = 'text-base font-bold text-rose-400 mt-0.5 tabular-nums';
+      }
+
+      const sortedRisk = [...enrichedPort].sort((a, b) => a.ratio - b.ratio);
+      const weakest = sortedRisk[0];
+      let simMsg = weakest
+        ? `優先減碼／補繳標的：<strong class="text-amber-300">${weakest.name}</strong>（個股維持率 ${weakest.ratio.toFixed(1)}%，融資借款 ${Math.round(weakest.loan).toLocaleString('en-US')} 元）。`
+        : '請新增至少一檔融資部位進行健檢。';
+
+      if (weakest && portRatio < 166 && totalLoan > 0) {
+        // Selling stock worth ΔV and applying 100% of proceeds to repay loan: (V - ΔV)/(L - ΔV) = 1.66
+        const sellAmtNeeded = Math.max(0, (1.66 * totalLoan - totalVal) / 0.66);
+        const unitPrice = weakest.curr * 1000;
+        const estLots = unitPrice > 0 ? Math.min(weakest.lots, Math.ceil(sellAmtNeeded / unitPrice)) : 0;
+        simMsg += `<br><span class="text-sky-300">回升 166% 試算（賣股全額還債）：約需變現 <strong>${Math.round(sellAmtNeeded).toLocaleString('en-US')} 元</strong>（若以最弱股「${weakest.name}」估算約需減碼 <strong>${estLots} 張</strong>${sellAmtNeeded > weakest.val ? '，尚有差額需由其他持股補賣或補現金' : ''}）。</span>`;
+      }
+
+      if (state.simLimitDownId !== null) {
+        const target = enrichedPort.find(x => x.id === state.simLimitDownId);
+        if (target && totalLoan > 0) {
+          const newVal = totalVal - target.val * 0.10;
+          const newRatio = (newVal / totalLoan) * 100;
+          simMsg += `<br><span class="text-rose-300">跌停模擬：若「${target.name}」明日跌停 (-10%)，整戶維持率將降至 <strong>${newRatio.toFixed(2)}%</strong>（${newRatio < th ? '將跌破 ' + th + '% 追繳線！' : '仍守住 ' + th + '% 門檻'}）。</span>`;
+        }
+      }
+      document.getElementById('port-sim-box').innerHTML = simMsg;
+
+      document.querySelectorAll('.port-input').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          const pid = parseInt(e.target.dataset.pid, 10);
+          const field = e.target.dataset.field;
+          const item = state.portfolio.find(x => x.id === pid);
+          if (!item) return;
+          item[field] = field === 'name' ? e.target.value : (parseFloat(e.target.value) || 0);
+          renderPortfolioCalc();
+        });
+      });
+
+      document.querySelectorAll('.port-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pid = parseInt(btn.dataset.delid, 10);
+          state.portfolio = state.portfolio.filter(x => x.id !== pid);
+          if (state.simLimitDownId === pid) state.simLimitDownId = null;
+          renderPortfolioCalc();
+        });
+      });
+
+      try { localStorage.setItem('tw_margin_portfolio_v1', JSON.stringify(state.portfolio)); } catch (e) {}
+
+      document.querySelectorAll('.port-sim-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pid = parseInt(btn.dataset.simid, 10);
+          state.simLimitDownId = (state.simLimitDownId === pid) ? null : pid;
+          renderPortfolioCalc();
+        });
+      });
+    }
+
+    function renderTable() {
+      let rows = [...getSlicedData()];
+      if (state.search.trim()) {
+        const q = state.search.trim();
+        rows = rows.filter(r => r.date.includes(q));
+      }
+      if (state.statusFilter === 'entry') {
+        rows = rows.filter(r => r.signal.type === 'entry');
+      } else if (state.statusFilter === 'overheat') {
+        rows = rows.filter(r => r.signal.type === 'overheat');
+      } else if (state.statusFilter === 'danger') {
+        rows = rows.filter(r => r.maintRatio < 155);
+      }
+
+      rows.sort((a, b) => {
+        const valA = a[state.sortKey];
+        const valB = b[state.sortKey];
+        if (valA === valB) return 0;
+        const cmp = valA > valB ? 1 : -1;
+        return state.sortDir === 'asc' ? cmp : -cmp;
+      });
+
+      const tbody = document.getElementById('table-body');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500">無符合篩選條件的交易日資料</td></tr>`;
+        document.getElementById('table-count').textContent = '顯示 0 筆資料';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const ratioCls = r.maintRatio < 140 ? 'text-rose-400 font-bold' : r.maintRatio < 160 ? 'text-amber-300 font-semibold' : 'text-emerald-400';
+        const diffCls = r.marginDiff >= 0 ? 'text-rose-400' : 'text-emerald-400';
+        const instCls = r.instTotal >= 0 ? 'text-rose-400' : 'text-emerald-400';
+        const badge = r.signal.type === 'entry'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">▲ 可進場轉折</span>'
+          : r.signal.type === 'overheat'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/30">▼ 過熱警戒</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-400 border border-slate-700">中性</span>';
+
+        const isSelRow = state.selectedDate === r.date;
+        return `
+          <tr data-rowdate="${r.date}" class="transition ${isSelRow ? 'bg-sky-500/15 ring-1 ring-inset ring-sky-400/50' : 'hover:bg-slate-800/40'}">
+            <td class="py-2.5 px-3 text-slate-300">${r.date}${r.isEst ? ' <span class="ml-1 px-1 py-0.5 rounded text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30">推估</span>' : ''}</td>
+            <td class="py-2.5 px-3 text-right text-slate-200">${r.taiex !== null ? r.taiex.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</td>
+            <td class="py-2.5 px-3 text-right"><span class="${ratioCls}">${r.maintRatio.toFixed(2)}%</span> <span class="text-slate-500">/</span> <span class="${r.exEtfRatio !== null && r.exEtfRatio < 130 ? 'text-rose-400 font-bold' : 'text-amber-300/90'}">${r.exEtfRatio !== null ? r.exEtfRatio.toFixed(2) + '%' : '—'}</span><span class="block md:hidden text-[10px] text-slate-500 mt-0.5">餘額 ${r.marginBal.toFixed(0)}億</span></td>
+            <td class="hidden md:table-cell py-2.5 px-3 text-right text-slate-200">${r.marginBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span class="text-slate-500">/</span> <span class="text-slate-400">${r.exEtfBal !== null ? r.exEtfBal.toLocaleString('en-US') : '—'}</span></td>
+            <td class="py-2.5 px-3 text-right ${diffCls}">${formatSigned(r.marginDiff, 2)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold ${instCls}">${formatSigned(r.instTotal, 2)}</td>
+            <td class="hidden md:table-cell py-2.5 px-3 text-right text-slate-400">${formatSigned(r.foreign, 1)} / ${formatSigned(r.trust, 1)}</td>
+            <td class="py-2.5 px-3 text-center">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('table-count').textContent = `顯示 ${rows.length} 筆交易日資料`;
+    }
+
+    function updateAdvancedPanel() {
+      const full = state.dataset;
+      const latest = full[full.length - 1];
+
+      // 1. Weekly Comparison (Last 5 trading days vs Previous 5 trading days)
+      const thisW = full.slice(-5);
+      const prevW = full.slice(-10, -5);
+      const sumInstThis = thisW.reduce((a, b) => a + (b.instTotal || 0), 0);
+      const sumInstPrev = prevW.reduce((a, b) => a + (b.instTotal || 0), 0);
+      const idxThisStart = thisW[0] ? thisW[0].taiex : latest.taiex;
+      const idxThisEnd = thisW[thisW.length - 1].taiex;
+      const idxChgThis = idxThisStart ? ((idxThisEnd - idxThisStart) / idxThisStart) * 100 : 0;
+      const balDiffThis = thisW.reduce((a, b) => a + (b.marginDiff || 0), 0);
+      const balDiffPrev = prevW.reduce((a, b) => a + (b.marginDiff || 0), 0);
+      const ratioEndThis = latest.maintRatio;
+      const ratioEndPrev = prevW.length ? prevW[prevW.length - 1].maintRatio : ratioEndThis;
+      const ratioWChg = ratioEndThis - ratioEndPrev;
+
+      document.getElementById('weekly-compare-grid').innerHTML = `
+        <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">近5日加權漲跌</div>
+          <div class="text-sm font-bold tabular-nums mt-0.5 ${idxChgThis >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(idxChgThis, 2, '%')}</div>
+          <div class="text-[10px] text-slate-500">收 ${idxThisEnd.toLocaleString('en-US')}</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">維持率週變動</div>
+          <div class="text-sm font-bold tabular-nums mt-0.5 ${ratioWChg >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(ratioWChg, 2, '%')}</div>
+          <div class="text-[10px] text-slate-500">上週五 ${ratioEndPrev.toFixed(1)}%</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">融資週增減 (vs上週)</div>
+          <div class="text-sm font-bold tabular-nums mt-0.5 ${balDiffThis >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(balDiffThis, 1, '億')}</div>
+          <div class="text-[10px] text-slate-500">上週 ${formatSigned(balDiffPrev, 1, '億')}</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">法人週合計 (vs上週)</div>
+          <div class="text-sm font-bold tabular-nums mt-0.5 ${sumInstThis >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatSigned(sumInstThis, 1, '億')}</div>
+          <div class="text-[10px] text-slate-500">上週 ${formatSigned(sumInstPrev, 1, '億')}</div>
+        </div>
+      `;
+
+      // 2. Advanced Indicators
+      const govEl = document.getElementById('adv-gov');
+      if (latest.govBank !== null && latest.govBank !== undefined) {
+        govEl.textContent = formatSigned(latest.govBank, 1, ' 億');
+        govEl.className = `text-sm font-bold tabular-nums mt-0.5 ${latest.govBank >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      }
+      if (latest.upCnt && latest.dnCnt) {
+        document.getElementById('adv-breadth').textContent = `${latest.upCnt.toLocaleString()} / ${latest.dnCnt.toLocaleString()}`;
+        document.getElementById('adv-limit').textContent = `漲停${latest.limitUp || 0} · 跌停${latest.limitDown || 0}`;
+      }
+      if (latest.dealerProp !== null && latest.dealerProp !== undefined) {
+        document.getElementById('adv-dealer').textContent = `${formatSigned(latest.dealerProp, 1)} / ${formatSigned(latest.dealerHedge, 1)}`;
+      }
+
+      // 20MA Bias Calculation
+      const last20 = full.slice(-20).filter(d => d.taiex !== null);
+      const ma20 = last20.reduce((a, b) => a + b.taiex, 0) / (last20.length || 1);
+      const bias20 = ma20 ? ((latest.taiex - ma20) / ma20) * 100 : 0;
+      const biasEl = document.getElementById('adv-bias');
+      biasEl.textContent = formatSigned(bias20, 2, '%');
+      biasEl.className = `text-sm font-bold tabular-nums mt-0.5 ${bias20 >= 0 ? 'text-rose-400' : bias20 <= -8 ? 'text-emerald-400' : 'text-amber-300'}`;
+
+      const prevRow = full[full.length - 2];
+      const otcChg = (latest.otcIndex && prevRow && prevRow.otcIndex) ? ((latest.otcIndex - prevRow.otcIndex) / prevRow.otcIndex) * 100 : 0;
+      const txChg = (latest.taiex && prevRow && prevRow.taiex) ? ((latest.taiex - prevRow.taiex) / prevRow.taiex) * 100 : 0;
+      const relStr = otcChg - txChg;
+      document.getElementById('adv-otc-rel').textContent = `OTC強弱 ${formatSigned(relStr, 2, '%')}`;
+
+      const badge = document.getElementById('bias-alert-badge');
+      if (latest.turnover && latest.turnover >= 8124 * 1.25 && latest.taiex && prevRow && Math.abs(txChg) < 1.0) {
+        badge.textContent = '⚠ 爆量震盪警示 (>1.25x月均量)';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      } else if (bias20 <= -8) {
+        badge.textContent = '✨ 負乖離過大反彈區';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else {
+        badge.textContent = `20MA：${Math.round(ma20).toLocaleString()} 點`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700';
+      }
+
+      // 3. Key Event Timeline Pills (clickable to lock date on chart/table)
+      const evRows = full.filter(d => d.eventTag);
+      document.getElementById('event-timeline-bar').innerHTML = '<span class="text-slate-400 mr-1 font-medium">關鍵事件軸：</span>' + evRows.map(ev => {
+        const isSel = state.selectedDate === ev.date;
+        return `<button type="button" data-evdate="${ev.date}" class="timeline-pill px-2 py-0.5 rounded-full border transition ${isSel ? 'bg-sky-500/30 border-sky-400 text-white' : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-sky-500/60'}">${ev.date.slice(5)} ${ev.eventTag}</button>`;
+      }).join('');
+      document.querySelectorAll('.timeline-pill').forEach(btn => {
+        btn.addEventListener('click', () => selectDashboardDate(btn.dataset.evdate));
+      });
+    }
+
+    function updateSentimentStrip() {
+      const latest = state.dataset[state.dataset.length - 1];
+      const mtxTxt = latest.mtxRetail !== null && latest.mtxRetail !== undefined ? `${latest.mtxRetail > 0 ? '+' : ''}${latest.mtxRetail.toFixed(2)}%` : '—';
+      const tmfTxt = latest.tmfRetail !== null && latest.tmfRetail !== undefined ? `${latest.tmfRetail > 0 ? '+' : ''}${latest.tmfRetail.toFixed(2)}%` : '—';
+      document.getElementById('sent-retail').textContent = `${mtxTxt} / ${tmfTxt}`;
+      const pcOiTxt = latest.pcRatioOI !== null && latest.pcRatioOI !== undefined ? `${latest.pcRatioOI.toFixed(2)}%` : '—';
+      const pcVolTxt = latest.pcRatioVol !== null && latest.pcRatioVol !== undefined ? `${latest.pcRatioVol.toFixed(2)}%` : '—';
+      document.getElementById('sent-pc').textContent = `${pcOiTxt} / ${pcVolTxt}`;
+      const vol = latest.turnover;
+      document.getElementById('sent-vol').textContent = vol ? `${vol.toLocaleString('en-US')} / 8,124 億` : '—';
+      const volRatio = vol ? (vol / 8124) : null;
+      document.getElementById('sent-vol-badge').textContent = volRatio ? `${volRatio.toFixed(2)}x` : '—';
+      const fx = latest.usdTwd;
+      document.getElementById('sent-fx').textContent = fx ? `${fx.toFixed(2)} 元` : '—';
+    }
+
+    function renderAll() {
+      updateKPIs();
+      updateSentimentStrip();
+      updateAdvancedPanel();
+      updateQuantSection();
+      renderMainChart();
+      renderInstChart();
+      renderSubChart();
+      updateStressTest();
+      updatePersonalCalc();
+      renderPortfolioCalc();
+      renderTable();
+    }
+
+    // Event Bindings
+    document.querySelectorAll('.range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.range = parseInt(btn.dataset.range, 10);
+        document.querySelectorAll('.range-btn').forEach(b => {
+          b.className = 'range-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-white transition';
+        });
+        btn.className = 'range-btn px-2.5 py-1 text-xs font-medium rounded-md bg-sky-500 text-white shadow-sm transition';
+        renderAll();
+      });
+    });
+
+    document.getElementById('toggle-exetf').addEventListener('change', (e) => {
+      state.showExEtf = e.target.checked;
+      renderMainChart();
+    });
+
+    document.getElementById('toggle-taiex').addEventListener('change', (e) => {
+      state.showTaiex = e.target.checked;
+      renderMainChart();
+    });
+
+    document.getElementById('toggle-bal').addEventListener('change', (e) => {
+      state.showBal = e.target.checked;
+      renderMainChart();
+    });
+
+    document.getElementById('toggle-otc').addEventListener('change', (e) => {
+      state.showOtc = e.target.checked;
+      renderMainChart();
+    });
+
+    document.getElementById('clear-selected-day-btn').addEventListener('click', () => {
+      state.selectedDate = null;
+      document.getElementById('selected-day-bar').classList.add('hidden');
+      updateQuantSection();
+      renderMainChart();
+      renderTable();
+    });
+
+    document.querySelectorAll('.thresh-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.threshold = parseInt(btn.dataset.thresh, 10);
+        document.querySelectorAll('.thresh-btn').forEach(b => {
+          b.className = 'thresh-btn px-2 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-white transition';
+        });
+        btn.className = 'thresh-btn px-2 py-1 text-xs font-medium rounded-md bg-rose-500/80 text-white shadow-sm transition';
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.calcmode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.calcMode = btn.dataset.calcmode;
+        document.querySelectorAll('.calcmode-btn').forEach(b => {
+          b.className = 'calcmode-btn px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white';
+        });
+        btn.className = 'calcmode-btn px-2.5 py-1 text-[11px] font-medium rounded-md bg-sky-500 text-white';
+        if (state.calcMode === 'single') {
+          document.getElementById('calc-single-panel').classList.remove('hidden');
+          document.getElementById('calc-portfolio-panel').classList.add('hidden');
+        } else {
+          document.getElementById('calc-single-panel').classList.add('hidden');
+          document.getElementById('calc-portfolio-panel').classList.remove('hidden');
+          renderPortfolioCalc();
+        }
+      });
+    });
+
+    document.getElementById('add-pos-btn').addEventListener('click', () => {
+      const nextId = state.portfolio.length ? Math.max(...state.portfolio.map(x => x.id)) + 1 : 1;
+      state.portfolio.push({ id: nextId, name: '新部位', buy: 100, curr: 90, lots: 2, lev: 0.6 });
+      renderPortfolioCalc();
+    });
+
+    document.querySelectorAll('.instchart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.instMode = btn.dataset.instmode;
+        document.querySelectorAll('.instchart-btn').forEach(b => {
+          b.className = 'instchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white';
+        });
+        btn.className = 'instchart-btn px-2 py-1 text-[11px] font-medium rounded-md bg-sky-500 text-white';
+        renderInstChart();
+      });
+    });
+
+    document.querySelectorAll('.subchart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.subChartMode = btn.dataset.sub;
+        document.querySelectorAll('.subchart-btn').forEach(b => {
+          b.className = 'subchart-btn px-2 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white';
+        });
+        btn.className = 'subchart-btn px-2 py-1 text-[11px] font-medium rounded-md bg-sky-500 text-white';
+        renderSubChart();
+      });
+    });
+
+    document.getElementById('stress-slider').addEventListener('input', updateStressTest);
+    document.getElementById('reset-stress-btn').addEventListener('click', () => {
+      document.getElementById('stress-slider').value = -5;
+      updateStressTest();
+    });
+
+    ['calc-buy', 'calc-curr', 'calc-lots', 'calc-leverage'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updatePersonalCalc);
+    });
+
+    document.getElementById('table-search').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderTable();
+    });
+
+    document.getElementById('status-filter').addEventListener('change', (e) => {
+      state.statusFilter = e.target.value;
+      renderTable();
+    });
+
+    document.querySelectorAll('.sort-header').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (state.sortKey === key) {
+          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.sortKey = key;
+          state.sortDir = 'desc';
+        }
+        renderTable();
+      });
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      const sliced = getSlicedData();
+      const header = '日期,加權指數,融資維持率(%),不含ETF維持率(%),融資餘額(億),不含ETF餘額(億),融資增減(億),三大法人合計(億),外資(億),投信(億),自營商(億),量化訊號\n';
+      const body = sliced.map(r =>
+        `${r.date},${r.taiex !== null ? r.taiex.toFixed(2) : ''},${r.maintRatio.toFixed(2)},${r.exEtfRatio !== null ? r.exEtfRatio.toFixed(2) : ''},${r.marginBal.toFixed(2)},${r.exEtfBal !== null ? r.exEtfBal : ''},${r.marginDiff.toFixed(2)},${r.instTotal.toFixed(2)},${r.foreign.toFixed(2)},${r.trust.toFixed(2)},${r.dealer.toFixed(2)},${r.signal.label}`
+      ).join('\n');
+      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `twse_margin_inst_${state.range}d.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`已匯出近 ${state.range} 日整合數據 CSV`);
+    });
+
+    const modal = document.getElementById('import-modal');
+    const toggleModal = (open) => {
+      modal.classList.toggle('hidden', !open);
+      modal.classList.toggle('flex', open);
+    };
+    document.getElementById('open-import-btn').addEventListener('click', () => toggleModal(true));
+    document.getElementById('close-import-btn').addEventListener('click', () => toggleModal(false));
+    document.getElementById('cancel-import-btn').addEventListener('click', () => toggleModal(false));
+
+    document.getElementById('import-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('import-textarea').value = ev.target.result;
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('confirm-import-btn').addEventListener('click', () => {
+      const raw = document.getElementById('import-textarea').value.trim();
+      if (!raw) {
+        showToast('請先輸入或選擇 CSV 數據', 'error');
+        return;
+      }
+      const lines = raw.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('日期'));
+      let added = 0;
+      lines.forEach(line => {
+        const cols = line.split(',').map(c => c.trim());
+        if (cols.length >= 4) {
+          const date = cols[0];
+          const maintRatio = parseFloat(cols[1]);
+          const marginBal = parseFloat(cols[2]);
+          const marginDiff = parseFloat(cols[3]);
+          const taiex = cols[4] ? parseFloat(cols[4]) : null;
+          const instTotal = cols[5] ? parseFloat(cols[5]) : 0;
+          const foreign = cols[6] ? parseFloat(cols[6]) : 0;
+          const trust = cols[7] ? parseFloat(cols[7]) : 0;
+          const dealer = cols[8] ? parseFloat(cols[8]) : 0;
+          if (date && !Number.isNaN(maintRatio) && !Number.isNaN(marginBal)) {
+            const idx = state.dataset.findIndex(d => d.date === date);
+            const row = { date, maintRatio, marginBal, marginDiff: marginDiff || 0, shortBal: 0, shortDiff: 0, taiex, instTotal, foreign, trust, dealer };
+            if (idx >= 0) state.dataset[idx] = { ...state.dataset[idx], ...row };
+            else state.dataset.push(row);
+            added++;
+          }
+        }
+      });
+      if (added > 0) {
+        state.dataset.sort((a, b) => a.date.localeCompare(b.date));
+        toggleModal(false);
+        renderAll();
+        showToast(`成功匯入/更新 ${added} 筆交易日數據`);
+      } else {
+        showToast('無法解析數據，請確認欄位格式是否正確', 'error');
+      }
+    });
+
+    // Weight Sliders
+    function syncWeightLabels() {
+      const s = state.weights.ratio + state.weights.bal + state.weights.inst || 100;
+      document.getElementById('w-ratio-label').textContent = `${Math.round(state.weights.ratio / s * 100)}%`;
+      document.getElementById('w-bal-label').textContent = `${Math.round(state.weights.bal / s * 100)}%`;
+      document.getElementById('w-inst-label').textContent = `${Math.round(state.weights.inst / s * 100)}%`;
+    }
+    [['w-ratio-slider', 'ratio'], ['w-bal-slider', 'bal'], ['w-inst-slider', 'inst']].forEach(([id, key]) => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        state.weights[key] = parseInt(e.target.value, 10) || 10;
+        syncWeightLabels();
+        updateQuantSection();
+      });
+    });
+    document.getElementById('reset-weights-btn').addEventListener('click', () => {
+      state.weights = { ratio: 55, bal: 25, inst: 20 };
+      document.getElementById('w-ratio-slider').value = 55;
+      document.getElementById('w-bal-slider').value = 25;
+      document.getElementById('w-inst-slider').value = 20;
+      syncWeightLabels();
+      updateQuantSection();
+    });
+
+    // Portfolio shock buttons
+    document.getElementById('port-shock-down-btn').addEventListener('click', () => {
+      state.portfolio.forEach(p => { p.curr = Number((p.curr * 0.95).toFixed(2)); });
+      renderPortfolioCalc();
+      showToast('已模擬全戶持股下跌 5%', 'info');
+    });
+    document.getElementById('port-shock-up-btn').addEventListener('click', () => {
+      state.portfolio.forEach(p => { p.curr = Number((p.curr * 1.05).toFixed(2)); });
+      renderPortfolioCalc();
+      showToast('已模擬全戶持股上漲 5%', 'success');
+    });
+
+    // Portfolio JSON Backup & Restore
+    document.getElementById('port-export-json-btn').addEventListener('click', () => {
+      const payload = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), portfolio: state.portfolio }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tw_margin_portfolio_backup.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('已備份個人融資部位 JSON', 'success');
+    });
+    document.getElementById('port-import-json-btn').addEventListener('click', () => {
+      document.getElementById('port-import-file').click();
+    });
+    document.getElementById('port-import-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.portfolio;
+          if (!Array.isArray(list) || !list.length) throw new Error('empty');
+          state.portfolio = list.map((p, idx) => ({
+            id: typeof p.id === 'number' ? p.id : idx + 1,
+            name: String(p.name || '部位'),
+            buy: Number(p.buy) || 100,
+            curr: Number(p.curr) || 100,
+            lots: Math.max(1, parseInt(p.lots, 10) || 1),
+            lev: [0.6, 0.5, 0.4].includes(Number(p.lev)) ? Number(p.lev) : 0.6
+          }));
+          state.simLimitDownId = null;
+          renderPortfolioCalc();
+          showToast(`已還原 ${state.portfolio.length} 檔融資部位`, 'success');
+        } catch (err) {
+          showToast('JSON 格式錯誤，無法還原部位', 'error');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    // Export Markdown Briefing
+    document.getElementById('export-md-btn').addEventListener('click', () => {
+      const enriched = getEnrichedDataset();
+      const latest = enriched[enriched.length - 1];
+      const heat = computeHeatScore(latest, enriched.length - 1, enriched);
+      const thisW = enriched.slice(-5);
+      const prevW = enriched.slice(-10, -5);
+      const sum = (arr, k) => arr.reduce((a, b) => a + (b[k] || 0), 0);
+      const lines = [
+        `# 台股融資維持率與籌碼轉折戰報（${latest.date}${latest.isEst ? ' · 含推估值' : ''}）`,
+        ``,
+        `- **加權指數**：${latest.taiex !== null ? latest.taiex.toLocaleString('en-US', { minimumFractionDigits: 2 }) : '—'}`,
+        `- **上市融資維持率（含ETF / 不含ETF）**：${latest.maintRatio.toFixed(2)}% / ${latest.exEtfRatio !== null ? latest.exEtfRatio.toFixed(2) + '%' : '—'}（距130%：+${(latest.maintRatio - 130).toFixed(2)}%、距120%：+${(latest.maintRatio - 120).toFixed(2)}%）`,
+        `- **上市融資餘額 / 單日增減**：${latest.marginBal.toFixed(2)} 億 / ${formatSigned(latest.marginDiff, 2, ' 億')}`,
+        `- **上櫃（OTC）融資維持率**：${latest.otcMaintRatio !== null ? latest.otcMaintRatio.toFixed(2) + '%' : '—'}`,
+        `- **三大法人合計**：${formatSigned(latest.instTotal, 2, ' 億')}（外資 ${formatSigned(latest.foreign, 2)} / 投信 ${formatSigned(latest.trust, 2)} / 自營 ${formatSigned(latest.dealer, 2)}）`,
+        `- **量化籌碼溫度與訊號**：${heat} / 100 · ${latest.signal.label}`,
+        `- **情緒與匯率**：小台散戶 ${latest.mtxRetail !== null ? formatSigned(latest.mtxRetail, 2, '%') : '—'}｜P/C OI ${latest.pcRatioOI !== null ? latest.pcRatioOI.toFixed(2) + '%' : '—'}｜USD/TWD ${latest.usdTwd !== null ? latest.usdTwd : '—'}`,
+        ``,
+        `## 近 5 日 vs. 前 5 日週度籌碼對比`,
+        `- 三大法人合計：${formatSigned(sum(thisW, 'instTotal'), 1, ' 億')} vs. ${formatSigned(sum(prevW, 'instTotal'), 1, ' 億')}`,
+        `- 融資增減合計：${formatSigned(sum(thisW, 'marginDiff'), 2, ' 億')} vs. ${formatSigned(sum(prevW, 'marginDiff'), 2, ' 億')}`,
+        ``,
+        `## 近 10 個交易日明細`,
+        `| 日期 | 加權指數 | 維持率(含/不含ETF) | 融資餘額(億) | 增減(億) | 三大法人(億) | 訊號 |`,
+        `|---|---:|---:|---:|---:|---:|---|`,
+        ...enriched.slice(-10).reverse().map(r =>
+          `| ${r.date}${r.isEst ? '*' : ''} | ${r.taiex !== null ? r.taiex.toFixed(2) : '—'} | ${r.maintRatio.toFixed(2)}% / ${r.exEtfRatio !== null ? r.exEtfRatio.toFixed(2) + '%' : '—'} | ${r.marginBal.toFixed(2)} | ${formatSigned(r.marginDiff, 2)} | ${formatSigned(r.instTotal, 2)} | ${r.signal.label} |`
+        )
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `twse_margin_report_${latest.date.replace(/\//g, '')}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`已匯出 ${latest.date} Markdown 戰報`, 'success');
+    });
+
+    // Quick Update Modal
+    const qModal = document.getElementById('quick-modal');
+    const toggleQModal = (open) => {
+      if (open) {
+        const latest = state.dataset[state.dataset.length - 1];
+        document.getElementById('q-date').value = latest.date;
+        document.getElementById('q-bal').value = latest.marginBal ?? '';
+        document.getElementById('q-diff').value = latest.marginDiff ?? '';
+        document.getElementById('q-ratio').value = latest.maintRatio ?? '';
+        document.getElementById('q-exetf').value = latest.exEtfRatio ?? '';
+        document.getElementById('q-short').value = latest.shortBal ?? '';
+        document.getElementById('q-mtx').value = latest.mtxRetail ?? '';
+        document.getElementById('q-pcoi').value = latest.pcRatioOI ?? '';
+        document.getElementById('q-fx').value = latest.usdTwd ?? '';
+        qModal.classList.remove('hidden');
+        qModal.classList.add('flex');
+      } else {
+        qModal.classList.add('hidden');
+        qModal.classList.remove('flex');
+      }
+    };
+    document.getElementById('open-quick-btn').addEventListener('click', () => toggleQModal(true));
+    document.getElementById('close-quick-btn').addEventListener('click', () => toggleQModal(false));
+    document.getElementById('cancel-quick-btn').addEventListener('click', () => toggleQModal(false));
+    document.getElementById('confirm-quick-btn').addEventListener('click', () => {
+      const targetDate = document.getElementById('q-date').value.trim();
+      const row = state.dataset.find(d => d.date === targetDate);
+      if (!row) { showToast(`找不到日期 ${targetDate}`, 'error'); return; }
+      const setNum = (id, key) => {
+        const v = document.getElementById(id).value;
+        if (v !== '') row[key] = parseFloat(v);
+      };
+      setNum('q-bal', 'marginBal');
+      setNum('q-diff', 'marginDiff');
+      setNum('q-ratio', 'maintRatio');
+      setNum('q-exetf', 'exEtfRatio');
+      setNum('q-short', 'shortBal');
+      setNum('q-mtx', 'mtxRetail');
+      setNum('q-pcoi', 'pcRatioOI');
+      setNum('q-fx', 'usdTwd');
+      row.isEst = false;
+      toggleQModal(false);
+      renderAll();
+      touchLastUpdated();
+      showToast(`${targetDate} 已更新為官方定案數據！`, 'success');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedPort = localStorage.getItem('tw_margin_portfolio_v1');
+        if (savedPort) {
+          const parsed = JSON.parse(savedPort);
+          if (Array.isArray(parsed) && parsed.length) state.portfolio = parsed;
+        }
+      } catch (e) {}
+      if (window.lucide) lucide.createIcons();
+      updatePersonalCalc();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
