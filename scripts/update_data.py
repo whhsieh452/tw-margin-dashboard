@@ -1,33 +1,28 @@
 #!/usr/bin/env python3
 """Fetch latest TWSE/TPEx/TAIFEX post-market data and update data/margin_data.json & index.html.
 Uses only Python 3 standard library so no extra pip dependencies are needed in GitHub Actions.
+Auto-backfills recent estimated/missing margin rows (e.g., 12/24) once TWSE publishes official MI_MARGN.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 import re
 import urllib.request
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Taipei")
-UA = "Mozilla/5.0 (compatible; tw-margin-dashboard/1.0)"
+UA = "Mozilla/5.0 (compatible; tw-margin-dashboard/1.1)"
 DATA_PATH = "data/margin_data.json"
 HTML_PATH = "index.html"
 MAX_DAYS = 60
+BACKFILL_LOOKBACK = 10
 
 
 def fetch_json(url: str, timeout: int = 20):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
-
-
-def fetch_text(url: str, timeout: int = 20) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", errors="replace")
 
 
 def parse_num(s) -> float | None:
@@ -54,7 +49,7 @@ def fetch_twse_index(yyyymmdd: str) -> float | None:
             if r[0].strip() == target_roc:
                 return parse_num(r[4])
     except Exception as e:
-        print(f"[WARN] TWSE index fetch failed: {e}")
+        print(f"[WARN] TWSE index fetch failed ({yyyymmdd}): {e}")
     return None
 
 
@@ -68,7 +63,7 @@ def fetch_twse_turnover(yyyymmdd: str) -> float | None:
                 val = parse_num(r[2])
                 return round(val / 1e8, 0) if val is not None else None
     except Exception as e:
-        print(f"[WARN] TWSE turnover fetch failed: {e}")
+        print(f"[WARN] TWSE turnover fetch failed ({yyyymmdd}): {e}")
     return None
 
 
@@ -96,7 +91,7 @@ def fetch_twse_inst(yyyymmdd: str) -> dict:
         if "dealerProp" in out and "dealerHedge" in out:
             out["dealer"] = round(out["dealerProp"] + out["dealerHedge"], 2)
     except Exception as e:
-        print(f"[WARN] TWSE BFI82U fetch failed: {e}")
+        print(f"[WARN] TWSE BFI82U fetch failed ({yyyymmdd}): {e}")
     return out
 
 
@@ -126,7 +121,7 @@ def fetch_twse_margin(yyyymmdd: str) -> dict:
                 if curr_m is not None and prev_m is not None:
                     out["marginDiff"] = round((curr_m - prev_m) / 1e5, 2)
     except Exception as e:
-        print(f"[WARN] TWSE MI_MARGN fetch failed: {e}")
+        print(f"[WARN] TWSE MI_MARGN fetch failed ({yyyymmdd}): {e}")
     return out
 
 
@@ -137,7 +132,7 @@ def fetch_tpex_index(yyyy_mm_dd: str) -> float | None:
         row0 = d["tables"][0]["data"][0]
         return parse_num(row0[1])
     except Exception as e:
-        print(f"[WARN] TPEx index fetch failed: {e}")
+        print(f"[WARN] TPEx index fetch failed ({yyyy_mm_dd}): {e}")
     return None
 
 
@@ -155,8 +150,55 @@ def fetch_tpex_margin(yyyy_mm_dd: str) -> dict:
         if curr_b is not None and prev_b is not None:
             out["otcMarginDiff"] = round((curr_b - prev_b) / 1e5, 2)
     except Exception as e:
-        print(f"[WARN] TPEx margin fetch failed: {e}")
+        print(f"[WARN] TPEx margin fetch failed ({yyyy_mm_dd}): {e}")
     return out
+
+
+def backfill_recent_rows(data: list[dict], today_slash: str) -> int:
+    """Re-fetch official TWSE/TPEx margin data for recent rows that are still estimated or missing."""
+    updated = 0
+    start_idx = max(0, len(data) - BACKFILL_LOOKBACK)
+    for i in range(start_idx, len(data)):
+        r = data[i]
+        d_slash = r.get("date", "")
+        if not d_slash or d_slash == today_slash:
+            continue
+        needs_twse = bool(r.get("isEst")) or r.get("marginBal") is None or (r.get("marginDiff") in (None, 0, 0.0))
+        needs_otc = r.get("otcMarginBal") is None
+        if not (needs_twse or needs_otc):
+            continue
+
+        d_compact = d_slash.replace("/", "")
+        row_changed = False
+
+        if needs_twse:
+            m = fetch_twse_margin(d_compact)
+            if m.get("marginBal") is not None and m.get("marginDiff") is not None:
+                r["marginBal"] = m["marginBal"]
+                r["marginDiff"] = m["marginDiff"]
+                if m.get("shortBal") is not None:
+                    r["shortBal"] = m["shortBal"]
+                if m.get("shortDiff") is not None:
+                    r["shortDiff"] = m["shortDiff"]
+                r["isEst"] = False
+                row_changed = True
+                print(
+                    f"[BACKFILL] {d_slash} TWSE margin updated: "
+                    f"bal={r['marginBal']}, diff={r['marginDiff']:+.2f}, isEst=False"
+                )
+
+        if needs_otc:
+            om = fetch_tpex_margin(d_slash)
+            if om.get("otcMarginBal") is not None:
+                r["otcMarginBal"] = om["otcMarginBal"]
+                if om.get("otcMarginDiff") is not None:
+                    r["otcMarginDiff"] = om["otcMarginDiff"]
+                row_changed = True
+                print(f"[BACKFILL] {d_slash} TPEx margin updated: otcMarginBal={r['otcMarginBal']}")
+
+        if row_changed:
+            updated += 1
+    return updated
 
 
 def main() -> None:
@@ -165,83 +207,98 @@ def main() -> None:
     date_slash = now.strftime("%Y/%m/%d")
     ts_str = now.strftime("%Y/%m/%d %H:%M")
 
-    print(f"Checking TWSE data for {date_slash} (run at {ts_str} Asia/Taipei)")
-    taiex = fetch_twse_index(yyyymmdd)
-    if taiex is None:
-        print("No TWSE closing index found (holiday or not yet published). Exiting cleanly.")
-        return
-
     with open(DATA_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    prev = data[-1]
-    inst = fetch_twse_inst(yyyymmdd)
-    margin = fetch_twse_margin(yyyymmdd)
-    turnover = fetch_twse_turnover(yyyymmdd)
-    otc_idx = fetch_tpex_index(date_slash)
-    otc_m = fetch_tpex_margin(date_slash)
+    # 1. Always backfill recent estimated/missing rows (e.g., previous trading day like 2026/12/24)
+    backfilled = backfill_recent_rows(data, date_slash)
 
-    # Estimate maintenance ratio from previous official baseline × index change if official ratio isn't in MI_MARGN
-    factor = (taiex / prev["taiex"]) if prev.get("taiex") else 1.0
-    est_maint = round((prev.get("maintRatio") or 160.0) * factor, 2)
-    est_exetf = round((prev.get("exEtfRatio") or 148.0) * factor, 2) if prev.get("exEtfRatio") else None
-    otc_factor = (otc_idx / prev["otcIndex"]) if (otc_idx and prev.get("otcIndex")) else factor
-    est_otc_ratio = round((prev.get("otcMaintRatio") or 155.0) * otc_factor, 2) if prev.get("otcMaintRatio") else None
+    # 2. Fetch today's data
+    print(f"Checking TWSE data for {date_slash} (run at {ts_str} Asia/Taipei)")
+    taiex = fetch_twse_index(yyyymmdd)
+    changed = backfilled > 0
 
-    row = {
-        "date": date_slash,
-        "marginDiff": margin.get("marginDiff", 0.0),
-        "marginBal": margin.get("marginBal", prev.get("marginBal")),
-        "shortDiff": margin.get("shortDiff", 0),
-        "shortBal": margin.get("shortBal", prev.get("shortBal")),
-        "maintRatio": est_maint,
-        "taiex": taiex,
-        "foreign": inst.get("foreign", 0.0),
-        "trust": inst.get("trust", 0.0),
-        "dealer": inst.get("dealer", 0.0),
-        "instTotal": inst.get("instTotal", 0.0),
-        "exEtfBal": prev.get("exEtfBal"),
-        "exEtfDiff": 0.0,
-        "exEtfRatio": est_exetf,
-        "otcIndex": otc_idx,
-        "otcMarginBal": otc_m.get("otcMarginBal"),
-        "otcMarginDiff": otc_m.get("otcMarginDiff"),
-        "otcMaintRatio": est_otc_ratio,
-        "otcShortBal": None,
-        "foreignFutOI": None,
-        "trustFutOI": None,
-        "dealerFutOI": None,
-        "instFutNetOI": None,
-        "sblSellAmt": None,
-        "basis": None,
-        "isEst": True,
-        "mtxRetail": None,
-        "tmfRetail": None,
-        "pcRatioVol": None,
-        "pcRatioOI": None,
-        "turnover": turnover,
-        "usdTwd": None,
-        "govBank": None,
-        "dealerProp": inst.get("dealerProp"),
-        "dealerHedge": inst.get("dealerHedge"),
-        "upCnt": None,
-        "dnCnt": None,
-        "limitUp": None,
-        "limitDown": None,
-        "eventTag": None,
-    }
-
-    if data and data[-1]["date"] == date_slash:
-        # Preserve any manually calibrated official fields while filling fresh values
-        existing = data[-1]
-        for k, v in row.items():
-            if v is not None:
-                if k == "maintRatio" and existing.get("isEst") is False:
-                    continue
-                existing[k] = v
+    if taiex is None:
+        print("No TWSE closing index found for today (holiday or not yet published).")
     else:
-        data.append(row)
-        data = data[-MAX_DAYS:]
+        has_today = bool(data and data[-1]["date"] == date_slash)
+        prev = data[-2] if (has_today and len(data) >= 2) else data[-1]
+
+        inst = fetch_twse_inst(yyyymmdd)
+        margin = fetch_twse_margin(yyyymmdd)
+        turnover = fetch_twse_turnover(yyyymmdd)
+        otc_idx = fetch_tpex_index(date_slash)
+        otc_m = fetch_tpex_margin(date_slash)
+
+        has_official_margin = (margin.get("marginBal") is not None and margin.get("marginDiff") is not None)
+
+        factor = (taiex / prev["taiex"]) if prev.get("taiex") else 1.0
+        est_maint = round((prev.get("maintRatio") or 160.0) * factor, 2)
+        est_exetf = round((prev.get("exEtfRatio") or 148.0) * factor, 2) if prev.get("exEtfRatio") else None
+        otc_factor = (otc_idx / prev["otcIndex"]) if (otc_idx and prev.get("otcIndex")) else factor
+        est_otc_ratio = round((prev.get("otcMaintRatio") or 155.0) * otc_factor, 2) if prev.get("otcMaintRatio") else None
+
+        row = {
+            "date": date_slash,
+            "marginDiff": margin.get("marginDiff", 0.0),
+            "marginBal": margin.get("marginBal", prev.get("marginBal")),
+            "shortDiff": margin.get("shortDiff", 0),
+            "shortBal": margin.get("shortBal", prev.get("shortBal")),
+            "maintRatio": est_maint,
+            "taiex": taiex,
+            "foreign": inst.get("foreign", 0.0),
+            "trust": inst.get("trust", 0.0),
+            "dealer": inst.get("dealer", 0.0),
+            "instTotal": inst.get("instTotal", 0.0),
+            "exEtfBal": prev.get("exEtfBal"),
+            "exEtfDiff": 0.0,
+            "exEtfRatio": est_exetf,
+            "otcIndex": otc_idx,
+            "otcMarginBal": otc_m.get("otcMarginBal"),
+            "otcMarginDiff": otc_m.get("otcMarginDiff"),
+            "otcMaintRatio": est_otc_ratio,
+            "otcShortBal": None,
+            "foreignFutOI": None,
+            "trustFutOI": None,
+            "dealerFutOI": None,
+            "instFutNetOI": None,
+            "sblSellAmt": None,
+            "basis": None,
+            "isEst": not has_official_margin,
+            "mtxRetail": None,
+            "tmfRetail": None,
+            "pcRatioVol": None,
+            "pcRatioOI": None,
+            "turnover": turnover,
+            "usdTwd": None,
+            "govBank": None,
+            "dealerProp": inst.get("dealerProp"),
+            "dealerHedge": inst.get("dealerHedge"),
+            "upCnt": None,
+            "dnCnt": None,
+            "limitUp": None,
+            "limitDown": None,
+            "eventTag": None,
+        }
+
+        if has_today:
+            existing = data[-1]
+            for k, v in row.items():
+                if v is not None:
+                    if k == "maintRatio" and existing.get("isEst") is False:
+                        continue
+                    existing[k] = v
+            if has_official_margin:
+                existing["isEst"] = False
+        else:
+            data.append(row)
+            data = data[-MAX_DAYS:]
+        changed = True
+        print(f"Today ({date_slash}) official margin ready? {has_official_margin}")
+
+    if not changed:
+        print("No updates needed. Exiting cleanly.")
+        return
 
     with open(DATA_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -254,7 +311,6 @@ def main() -> None:
         raise RuntimeError("RAW_DATA marker not found in index.html")
     html = html[: m.start()] + m.group(1) + json.dumps(data, ensure_ascii=False) + m.group(3) + html[m.end() :]
 
-    # Update header benchmark date & last-updated timestamp
     html = re.sub(r"資料基準日 \d{4}/\d{2}/\d{2}", f"資料基準日 {data[-1]['date']}", html)
     html = re.sub(
         r'(<strong id="last-updated-time"[^>]*>)[^<]*(</strong>)',
@@ -270,7 +326,7 @@ def main() -> None:
     with open(HTML_PATH, "w", encoding="utf-8") as f:
         f.write(html)
 
-    print(f"Updated index.html & {DATA_PATH} to {data[-1]['date']} ({len(data)} days) at {ts_str}")
+    print(f"Updated index.html & {DATA_PATH} (backfilled={backfilled}, latest={data[-1]['date']}) at {ts_str}")
 
 
 if __name__ == "__main__":
