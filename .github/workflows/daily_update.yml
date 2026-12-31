@@ -2,8 +2,9 @@ name: Daily TWSE Margin Dashboard Update
 
 on:
   schedule:
-    # 台灣時間週一至週五 21:30 (UTC 13:30)
-    - cron: '30 13 * * 1-5'
+    # 台灣時間週一至週五 21:40 與 22:40 (UTC 13:40 / 14:40)，避免證交所延遲公布資券
+    - cron: '40 13 * * 1-5'
+    - cron: '40 14 * * 1-5'
   workflow_dispatch: # 支援手動一鍵觸發測試
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Fetch latest TWSE / TPEx / TAIFEX data & update index.html
+      - name: Fetch latest TWSE / TPEx data & update index.html
         env:
           TZ: Asia/Taipei
         run: |
