@@ -28,7 +28,7 @@ HEADERS = {
 SSL_CTX = ssl.create_default_context()
 DATA_PATH = "data/margin_data.json"
 HTML_PATH = "index.html"
-MAX_DAYS = 60
+MAX_DAYS = 90
 
 
 def fetch_json(url: str, timeout: int = 25, retries: int = 3):

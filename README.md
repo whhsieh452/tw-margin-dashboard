@@ -4,8 +4,8 @@
 
 ## 檔案結構
 
-- `index.html`：儀表板主頁面（含 60 日滾動數據、圖表、量化訊號、整戶健檢與壓力測試）。
-- `data/margin_data.json`：近 60 個交易日籌碼資料檔。
+- `index.html`：儀表板主頁面（含 90 日滾動數據、圖表、量化訊號、整戶健檢與壓力測試）。
+- `data/margin_data.json`：近 90 個交易日籌碼資料檔。
 - `scripts/update_data.py`：純 Python 標準函式庫撰寫的自動更新腳本（免額外安裝套件）。
 - `.github/workflows/daily_update.yml`：GitHub Actions 每日定時排程與自動部署設定。
 
